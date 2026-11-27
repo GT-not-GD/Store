@@ -1,14 +1,14 @@
 -- ulib/store.lua
--- Таблицы скриптов в JSON-файлах configs/ulib_<name>.json (история матчей, кэш и т.п.).
--- Для отдельных чисел и строк проще Config.Read*/Write* (он пишет в db.json).
--- Запись атомарная: временный файл и переименование, чтобы сбой не оставил файл обрезанным.
+-- Script tables stored in JSON files at configs/ulib_<name>.json (match history, caches, etc.).
+-- For individual numbers and strings, Config.Read*/Write* is simpler (it writes to db.json).
+-- Writes are atomic: use a temporary file and rename it so a failure cannot leave a truncated file.
 --
 --   local Store = require("ulib.store")
 --   local diary = Store.Load("diary", { matches = {} })
 --   Store.Save("diary", diary)
 --
--- JSON не различает массив и объект с числовыми ключами: у разреженных массивов ключи
--- после загрузки станут строками. Храним либо массивы подряд, либо объекты со строковыми ключами.
+-- JSON cannot distinguish an array from an object with numeric keys: sparse-array keys
+-- become strings after loading. Store either contiguous arrays or objects with string keys.
 
 local JSON = require("assets.JSON")
 
@@ -29,7 +29,7 @@ local function write_file(path, text)
     f:close()
 end
 
--- Возвращает сохранённую таблицу или default, если файла нет или он повреждён.
+-- Return the saved table, or default if the file is missing or corrupted.
 function Store.Load(name, default)
     local f = io.open(file_path(name), "rb")
     if not f then

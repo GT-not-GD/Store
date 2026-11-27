@@ -16,7 +16,7 @@
       - Instant cancellation on player screen click / RMB movement command (with script order protection)
       - In-world ESP: mine coverage circles, unmined spots, target tracer, status HUD
     ~ v1.5 changes:
-      - Script menu is embedded into Heroes -> Hero List -> Techies ("Авто-минирование")
+      - Script menu is embedded into Heroes -> Hero List -> Techies ("Auto Mining")
       - All hotkeys are unbound by default and assigned by the user in the menu
         (F7 reloads scripts and F10 is occupied by the cheat)
       - The map panel START button starts mining without any hotkey bound
@@ -153,77 +153,77 @@ local translations = {
     ru = {
         techies_am = {
             tab = "Techies",
-            group_main = "Авто-минирование",
-            group_map = "Интерактивная карта и зоны",
-            group_esp = "ESP и визуализация в мире",
-            group_mana = "Восстановление маны и предметы",
+            group_main = "Auto Mine Placer",
+            group_map = "Interactive Map & Zones",
+            group_esp = "World ESP & Visuals",
+            group_mana = "Mana & Item Recovery",
 
-            enabled = "Включить авто-минирование",
-            enabled_tip = "Главный переключатель скрипта авто-минирования за Techies.",
-            toggle_mining = "Клавиша Старт / Стоп",
-            toggle_mining_tip = "Горячая клавиша для немедленного запуска или остановки процесса минирования.",
+            enabled = "Enable Auto Miner",
+            enabled_tip = "Master switch for Techies Auto Mine Placer script.",
+            toggle_mining = "Start / Stop Mining Hotkey",
+            toggle_mining_tip = "Press this key to start or stop the auto-mining process.",
 
-            map_key = "Клавиша открытия карты",
-            map_key_tip = "Клавиша для открытия/закрытия интерактивной карты выбора территорий.",
-            show_map = "Показать карту территорий",
-            show_map_tip = "Отображает окно с интерактивной картой для клика по территориям.",
+            map_key = "Open Map Key",
+            map_key_tip = "Hotkey to open/close the interactive minimap window for territory selection.",
+            show_map = "Show Interactive Map",
+            show_map_tip = "Toggles the interactive minimap window on screen.",
 
-            panel_scale = "Масштаб окна карты",
-            panel_scale_tip = "Масштаб интерактивного окна карты.",
+            panel_scale = "Map Panel Scale",
+            panel_scale_tip = "Scale factor for the interactive map window.",
 
-            use_arcane = "Авто Arcane Boots",
-            use_arcane_tip = "Автоматически использовать Arcane Boots при нехватке маны на мину.",
-            use_stick = "Авто Стики / Magic Wand",
-            use_stick_tip = "Автоматически прожимать Magic Stick, Wand или Holy Locket при нехватке маны.",
-            use_mango = "Авто Enchanted Mango",
-            use_mango_tip = "Автоматически съедать Mango при нехватке маны на мину.",
+            use_arcane = "Auto Arcane Boots",
+            use_arcane_tip = "Automatically activate Arcane Boots if mana is insufficient for a mine.",
+            use_stick = "Auto Magic Stick / Wand",
+            use_stick_tip = "Automatically use Magic Stick, Magic Wand, or Holy Locket if mana is insufficient.",
+            use_mango = "Auto Enchanted Mango",
+            use_mango_tip = "Automatically consume Enchanted Mango if mana is insufficient for a mine.",
 
-            mine_spacing = "Расстояние между минами",
-            mine_spacing_tip = "Расстояние между минами (в Доте минимум 350, рекомендуется 360-380).",
+            mine_spacing = "Mine Spacing",
+            mine_spacing_tip = "Distance between placed mines (minimum in Dota is 350, recommended 360-380).",
 
-            world_esp = "Отображение ESP в мире",
-            world_esp_tip = "Отображает круги установленных мин, не заминированные точки и границы зон.",
-            draw_tracers = "Линия к текущей точке",
-            draw_tracers_tip = "Рисует трассирующую линию от Течиса к текущей целевой точке минирования.",
-            draw_status_hud = "Информационный статус в HUD",
-            draw_status_hud_tip = "Отображает плашку со статусом минирования над Течисом.",
+            world_esp = "Show World ESP",
+            world_esp_tip = "Draws circles for existing mines, planned spots, and zone boundaries in the world.",
+            draw_tracers = "Draw Target Tracer",
+            draw_tracers_tip = "Draws a line connecting Techies to the current target mining position.",
+            draw_status_hud = "Draw Status HUD",
+            draw_status_hud_tip = "Displays status banner above Techies with current mining progress.",
 
             -- UI In-Panel Texts
-            panel_title = "ТЕЧИС: АВТО-МИНИРОВАНИЕ",
-            btn_start = "СТАРТ МИНИРОВАНИЯ",
-            btn_stop = "ОСТАНОВИТЬ",
-            btn_my_team = "Своя сторона",
-            btn_enemy_team = "Вражеская",
-            btn_select_all = "Все зоны",
-            btn_clear_all = "Сброс",
+            panel_title = "TECHIES AUTO MINER",
+            btn_start = "START MINING",
+            btn_stop = "STOP MINING",
+            btn_my_team = "My Side",
+            btn_enemy_team = "Enemy Side",
+            btn_select_all = "All Zones",
+            btn_clear_all = "Clear All",
 
-            status_active = "МИНИРОВАНИЕ",
-            status_idle = "ОЖИДАНИЕ",
-            status_waiting_mana = "ЖДЕМ МАНУ",
-            status_waiting_cd = "ЖДЕМ КД / ЗАРЯД",
-            status_completed = "ЗАВЕРШЕНО",
-            status_interrupted = "ПРЕРВАНО ИГРОКОМ",
-            status_not_techies = "ВЫ НЕ TECHIES",
-            status_no_ability = "МИНЫ НЕ ПРОКАЧАНЫ",
+            status_active = "MINING",
+            status_idle = "IDLE",
+            status_waiting_mana = "WAITING MANA",
+            status_waiting_cd = "WAITING CD",
+            status_completed = "COMPLETED",
+            status_interrupted = "INTERRUPTED",
+            status_not_techies = "NOT TECHIES",
+            status_no_ability = "MINES NOT LEARNED",
 
             -- Territories
-            zone_radiant_base = "Своя база Radiant",
-            zone_radiant_triangle = "Тройка Radiant (Аванпост)",
-            zone_radiant_jungle = "Лес Radiant (Основной)",
-            zone_radiant_secret_shop = "Потайной магазин Radiant",
+            zone_radiant_base = "Radiant Base",
+            zone_radiant_triangle = "Radiant Triangle (Outpost)",
+            zone_radiant_jungle = "Radiant Main Jungle",
+            zone_radiant_secret_shop = "Radiant Secret Shop",
 
-            zone_dire_base = "База Dire",
-            zone_dire_triangle = "Тройка Dire (Аванпост)",
-            zone_dire_jungle = "Лес Dire (Основной)",
-            zone_dire_secret_shop = "Потайной магазин Dire",
-            zone_manual = "Ручная зона",
+            zone_dire_base = "Dire Base",
+            zone_dire_triangle = "Dire Triangle (Outpost)",
+            zone_dire_jungle = "Dire Main Jungle",
+            zone_dire_secret_shop = "Dire Secret Shop",
+            zone_manual = "Manual zone",
 
-            tip_selected = "Зона: ВЫБРАНА (Клик для переключения)",
-            tip_unselected = "Зона: НЕ ВЫБРАНА (Клик для переключения)",
-            tip_spots_info = "Точки: всего %d, готово %d, осталось %d",
-            tip_status_line = "Статус: %s",
-            tip_start_hint = "Выберите зоны и нажмите СТАРТ",
-            tip_interrupt_hint = "Нажмите ПКМ в игре для отмены"
+            tip_selected = "Zone: SELECTED (Click to toggle)",
+            tip_unselected = "Zone: UNSELECTED (Click to toggle)",
+            tip_spots_info = "Spots: %d total, %d mined, %d left",
+            tip_status_line = "Status: %s",
+            tip_start_hint = "Select zones, then press START",
+            tip_interrupt_hint = "Right-click anywhere in game to cancel"
         }
     }
 }
@@ -1714,15 +1714,15 @@ local function initializeMenu()
     end
 
     -- Menu.Create("Heroes","Hero List","Techies") returns the shared Techies
-    -- hero page. Add a dedicated "Авто-минирование" tab/section so our widgets
+    -- hero page. Add a dedicated "Auto Mining" tab/section so our widgets
     -- do not mix with the built-in hero settings.
     local third = tab
     local innerName = nil
     if hasMethod(tab, "Create") then
-        local okChild, child = pcall(tab.Create, tab, "Авто-минирование")
+        local okChild, child = pcall(tab.Create, tab, "Auto Mining")
         if okChild and child ~= nil then
             third = child
-            innerName = "Авто-минирование"
+            innerName = "Auto Mining"
         else
             log("menu: inner section not created -> " .. tostring(child))
         end
@@ -1732,7 +1732,7 @@ local function initializeMenu()
     if hasMethod(third, "Switch") then
         mainGroup = third
     else
-        mainGroup = createGroup(third, "Главные настройки", Enum.GroupSide and Enum.GroupSide.Left or 1)
+        mainGroup = createGroup(third, "Main Settings", Enum.GroupSide and Enum.GroupSide.Left or 1)
     end
 
     if mainGroup == nil then
@@ -1742,42 +1742,42 @@ local function initializeMenu()
         return false
     end
 
-    local mapGroup = createGroup(third, "Карта и зоны", Enum.GroupSide and Enum.GroupSide.Right or 2) or mainGroup
-    local manaGroup = createGroup(third, "Контроль маны", Enum.GroupSide and Enum.GroupSide.Left or 1) or mainGroup
-    local espGroup = createGroup(third, "ESP в мире", Enum.GroupSide and Enum.GroupSide.Right or 2) or mainGroup
-    local manualGroup = createGroup(third, "Ручная зона", Enum.GroupSide and Enum.GroupSide.Right or 2) or mapGroup
+    local mapGroup = createGroup(third, "Map and Zones", Enum.GroupSide and Enum.GroupSide.Right or 2) or mainGroup
+    local manaGroup = createGroup(third, "Mana Management", Enum.GroupSide and Enum.GroupSide.Left or 1) or mainGroup
+    local espGroup = createGroup(third, "World ESP", Enum.GroupSide and Enum.GroupSide.Right or 2) or mainGroup
+    local manualGroup = createGroup(third, "Manual Zone", Enum.GroupSide and Enum.GroupSide.Right or 2) or mapGroup
 
     -- Main Settings
-    opt.enabled = addSwitch(mainGroup, "Включить авто-минирование", true, "\u{f011}")
-    opt.enabled:ToolTip("Главный переключатель работы скрипта.")
+    opt.enabled = addSwitch(mainGroup, "Enable Auto Mining", true, "\u{f011}")
+    opt.enabled:ToolTip("Master switch for the script.")
 
-    opt.toggleMiningKey = addBind(mainGroup, "Клавиша Старт / Стоп", Enum.ButtonCode.BUTTON_CODE_INVALID, "\u{f04b}")
-    opt.toggleMiningKey:ToolTip("Нажмите на поле и назначьте свою клавишу. По умолчанию не назначена: F7 занята перезагрузкой скриптов.")
+    opt.toggleMiningKey = addBind(mainGroup, "Start / Stop Key", Enum.ButtonCode.BUTTON_CODE_INVALID, "\u{f04b}")
+    opt.toggleMiningKey:ToolTip("Click the field and assign a key. Unassigned by default: F7 is reserved for reloading scripts.")
 
-    opt.mapKey = addBind(mainGroup, "Клавиша меню зон (карта)", Enum.ButtonCode.BUTTON_CODE_INVALID, "\u{f279}")
-    opt.mapKey:ToolTip("Нажмите на поле и назначьте свою клавишу. По умолчанию не назначена.")
+    opt.mapKey = addBind(mainGroup, "Zone Menu Key (Map)", Enum.ButtonCode.BUTTON_CODE_INVALID, "\u{f279}")
+    opt.mapKey:ToolTip("Click the field and assign a key. Unassigned by default.")
 
-    opt.mineSpacing = addSlider(mainGroup, "Расстояние между минами", 360, 450, 360, "%d")
-    opt.mineSpacing:ToolTip("Расстояние между минами (минимум в игре 350, рекомендуется 360-380).")
+    opt.mineSpacing = addSlider(mainGroup, "Mine Spacing", 360, 450, 360, "%d")
+    opt.mineSpacing:ToolTip("Distance between mines (in-game minimum: 350; recommended: 360-380).")
 
-    opt.mineCamps = addSwitch(mainGroup, "Заставлять кемпы (нейтралы)", false, "\u{f1bb}")
-    opt.mineCamps:ToolTip("Разрешить ставить мины в нейтральных кемпах. Выключено — кемпы не блокируются.")
+    opt.mineCamps = addSwitch(mainGroup, "Place Mines in Neutral Camps", false, "\u{f1bb}")
+    opt.mineCamps:ToolTip("Allow mines inside neutral camps. When disabled, camps are not blocked.")
 
     -- Map Settings
-    opt.showMap = addSwitch(mapGroup, "Показать карту зон", true, "\u{f279}")
-    opt.showMap:ToolTip("Отображает интерактивное окно с миникартой.")
+    opt.showMap = addSwitch(mapGroup, "Show Zone Map", true, "\u{f279}")
+    opt.showMap:ToolTip("Show an interactive minimap window.")
 
-    opt.panelScale = addSlider(mapGroup, "Масштаб окна карты", 70, 150, 100, "%d%%")
-    opt.panelScale:ToolTip("Размер окна интерактивной карты.")
+    opt.panelScale = addSlider(mapGroup, "Map Window Scale", 70, 150, 100, "%d%%")
+    opt.panelScale:ToolTip("Size of the interactive map window.")
 
     -- Manual mouse-drawn zones
-    opt.manualEnabled = addSwitch(manualGroup, "Включить ручную зону", true, "\u{f245}")
-    opt.manualEnabled:ToolTip("Минирует точки внутри областей, нарисованных мышью.")
+    opt.manualEnabled = addSwitch(manualGroup, "Enable Manual Zone", true, "\u{f245}")
+    opt.manualEnabled:ToolTip("Place mines at points inside areas drawn with the mouse.")
 
-    opt.drawKey = addBind(manualGroup, "Рисовать зону (ЛКМ)", Enum.ButtonCode.BUTTON_CODE_INVALID, "\u{f303}")
-    opt.drawKey:ToolTip("Нажмите на поле и назначьте свою клавишу. ЛКМ — точка, Ctrl+ЛКМ — замкнуть, ПКМ/Esc — отмена. Можно нарисовать несколько зон.")
+    opt.drawKey = addBind(manualGroup, "Draw Zone (Left Click)", Enum.ButtonCode.BUTTON_CODE_INVALID, "\u{f303}")
+    opt.drawKey:ToolTip("Click the field and assign a key. Left click: add a point; Ctrl+left click: close the polygon; right click/Esc: cancel. Multiple zones can be drawn.")
 
-    opt.clearManualBtn = addButton(manualGroup, "Очистить ручные зоны", function()
+    opt.clearManualBtn = addButton(manualGroup, "Clear Manual Zones", function()
         state.manualPolygons = {}
         state.drawPolygon = {}
         state.drawMode = false
@@ -1787,7 +1787,7 @@ local function initializeMenu()
         log("manual polygons cleared")
     end, "\u{f014}")
 
-    opt.undoManualBtn = addButton(manualGroup, "Удалить последнюю зону", function()
+    opt.undoManualBtn = addButton(manualGroup, "Remove Last Zone", function()
         if #state.manualPolygons > 0 then
             table.remove(state.manualPolygons, #state.manualPolygons)
             state.manualVersion = state.manualVersion + 1
@@ -1798,30 +1798,30 @@ local function initializeMenu()
     end, "\u{f0e2}")
 
     -- Mana & Items
-    opt.useArcane = addSwitch(manaGroup, "Использовать Arcane Boots", true, "\u{f1fe}")
-    opt.useArcane:ToolTip("Автоматически жать Arcane Boots при нехватке маны на мину.")
+    opt.useArcane = addSwitch(manaGroup, "Use Arcane Boots", true, "\u{f1fe}")
+    opt.useArcane:ToolTip("Automatically use Arcane Boots when there is not enough mana for a mine.")
 
-    opt.useStick = addSwitch(manaGroup, "Использовать Стики / Wand", true, "\u{f0e7}")
-    opt.useStick:ToolTip("Автоматически жать стики при нехватке маны.")
+    opt.useStick = addSwitch(manaGroup, "Use Magic Stick / Wand", true, "\u{f0e7}")
+    opt.useStick:ToolTip("Automatically use Magic Stick or Magic Wand when mana is low.")
 
-    opt.useMango = addSwitch(manaGroup, "Кушать Enchanted Mango", true, "\u{f188}")
-    opt.useMango:ToolTip("Автоматически съедать Mango при нехватке маны на мину.")
+    opt.useMango = addSwitch(manaGroup, "Consume Enchanted Mango", true, "\u{f188}")
+    opt.useMango:ToolTip("Automatically consume Enchanted Mango when there is not enough mana for a mine.")
 
     -- ESP
-    opt.worldEsp = addSwitch(espGroup, "Отображать зоны и мины в мире", true, "\u{f06e}")
-    opt.worldEsp:ToolTip("Рисует на земле существующие мины, зоны и плановые точки.")
+    opt.worldEsp = addSwitch(espGroup, "Show Zones and Mines in the World", true, "\u{f06e}")
+    opt.worldEsp:ToolTip("Draw existing mines, zones, and planned locations on the ground.")
 
-    opt.drawTracers = addSwitch(espGroup, "Линия к текущей точке", true, "\u{f1fe}")
-    opt.drawTracers:ToolTip("Рисует линию от Течиса к следующей точке установки мины.")
+    opt.drawTracers = addSwitch(espGroup, "Line to Current Location", true, "\u{f1fe}")
+    opt.drawTracers:ToolTip("Draw a line from Techies to the next mine placement location.")
 
-    opt.drawStatusHud = addSwitch(espGroup, "Статус над героем", true, "\u{f05a}")
-    opt.drawStatusHud:ToolTip("Отображает плашку со статусом минирования над Течисом.")
+    opt.drawStatusHud = addSwitch(espGroup, "Status Above Hero", true, "\u{f05a}")
+    opt.drawStatusHud:ToolTip("Show a mining-status label above Techies.")
 
-    opt.showDiag = addSwitch(espGroup, "Диагностика (для баг-репортов)", true, "\u{f188}")
-    opt.showDiag:ToolTip("Показывает состояние скрипта и последнюю ошибку. Нужно для диагностики.")
+    opt.showDiag = addSwitch(espGroup, "Diagnostics (for Bug Reports)", true, "\u{f188}")
+    opt.showDiag:ToolTip("Show the script state and most recent error for troubleshooting.")
 
-    opt.dumpKey = addBind(espGroup, "Дамп логов (NPC/способности)", Enum.ButtonCode.BUTTON_CODE_INVALID, "\u{f0e3}")
-    opt.dumpKey:ToolTip("Пишет в debug.log список способностей героя и ближайших зданий/landmarks.")
+    opt.dumpKey = addBind(espGroup, "Dump Logs (NPCs/Abilities)", Enum.ButtonCode.BUTTON_CODE_INVALID, "\u{f0e3}")
+    opt.dumpKey:ToolTip("Write the hero ability list and nearby buildings/landmarks to debug.log.")
 
     if fallbackWidgets[opt.enabled] then
         state.menuRetryAt = clock + 3.0
@@ -2437,7 +2437,7 @@ local function onUpdateImpl()
 
     if startPressed then
         if state.isMining then
-            stopAutoMining("Остановлено горячей клавишей")
+            stopAutoMining("Stopped by hotkey")
         else
             startAutoMining()
         end
@@ -2632,7 +2632,7 @@ local function onKeyEventImpl(data)
     -- INTERRUPT: Player right-click anywhere on the game world cancels auto-mining!
     if data.key == Enum.ButtonCode.KEY_MOUSE2 and data.event == Enum.EKeyEvent.EKeyEvent_KEY_DOWN then
         if not insidePanel and state.isMining then
-            stopAutoMining("Прервано кликом ПКМ по экрану")
+            stopAutoMining("Interrupted by a right click in the game view")
             return true -- Allow move order to execute naturally
         end
     end
@@ -2669,7 +2669,7 @@ local function onKeyEventImpl(data)
            and cursorY >= ui.startBtnBounds.y and cursorY <= ui.startBtnBounds.y + ui.startBtnBounds.h
         then
             if state.isMining then
-                stopAutoMining("Остановлено кнопкой на панели")
+                stopAutoMining("Stopped using the panel button")
             else
                 startAutoMining()
             end
@@ -2793,7 +2793,7 @@ local function onPrepareUnitOrdersImpl(data)
                 }
 
                 if manualOrders[order] then
-                    stopAutoMining("Прервано ручным действием игрока")
+                    stopAutoMining("Interrupted by manual player input")
                 end
             end
         end

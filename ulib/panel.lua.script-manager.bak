@@ -1,17 +1,17 @@
 -- ulib/panel.lua
--- Панель-оверлей для OnDraw/OnFrame: заголовок, строки «название — значение», карточки с иконками,
--- полоски, разделители. Позиция сохраняется между запусками (Config -> db.json, ключи ulib_panels.<id>_x / _y).
--- Двигается левой кнопкой мыши, пока открыто меню чита. Цвета и масштаб берутся из темы меню.
+-- Overlay panel for OnDraw/OnFrame: a header, name/value rows, icon cards,
+-- bars, and separators. Position persists between runs (Config -> db.json, keys ulib_panels.<id>_x / _y).
+-- Drag with the left mouse button while the host menu is open. Colors and scale come from the menu theme.
 --
 --   local Panel = require("ulib.panel")
---   local panel = Panel.new("farm", { title = "Фарм", x = 40, y = 300 }) -- на верхнем уровне скрипта
+--   local panel = Panel.new("farm", { title = "Farm", x = 40, y = 300 }) -- at script scope
 --   function script.OnDraw()
---       panel.hint = "мид"            -- необязательный текст справа в шапке
+--       panel.hint = "mid"            -- optional text on the right side of the header
 --       panel:Begin()
---       panel:Row("Добито", "45 / 60")
+--       panel:Row("Last Hits", "45 / 60")
 --       panel:Bar(0.75)
---       panel:Entry({ icon = Icons.Item("bfury"), title = "Battle Fury", subtitle = "к 14:30", badges = { ... } })
---       panel:Note("мелкая сноска внизу")
+--       panel:Entry({ icon = Icons.Item("bfury"), title = "Battle Fury", subtitle = "by 14:30", badges = { ... } })
+--       panel:Note("small footnote at the bottom")
 --       panel:End()
 --   end
 
@@ -28,16 +28,16 @@ local WHITE <const> = Color(255, 255, 255, 255)
 
 local floor, max, min = math.floor, math.max, math.min
 
--- координата по целому пикселю: иначе текст и картинки размываются
+-- Snap coordinates to whole pixels; otherwise text and images become blurry.
 local function px(v)
     return floor(v + 0.5)
 end
 
--- Модуль загружается один раз на все скрипты, поэтому тема, шрифты и захват мыши общие.
+-- The module loads once for all scripts, so the theme, fonts, and mouse capture are shared.
 local theme = { next_refresh = 0 }
 local fonts = {}
-local dragging = nil      -- панель, которую сейчас тащат
-local dragging_seen = 0   -- когда она последний раз обработала мышь
+local dragging = nil      -- panel currently being dragged
+local dragging_seen = 0   -- last time that panel processed mouse input
 
 local function refresh_theme()
     local now = os.clock()
@@ -67,9 +67,9 @@ local function load_font(name, weight)
     return fonts[key]
 end
 
--- Настоящая высота строки шрифта: она больше размера шрифта, и если центрировать по размеру,
--- текст сидит ниже середины строки или плашки.
-local text_heights = {} -- "шрифт@размер" -> высота
+-- Actual font line height: greater than the nominal font size; centering by nominal size
+-- places the text below the center of the row or label.
+local text_heights = {} -- "font@size" -> height
 local function text_height(font, size)
     local key = font .. "@" .. size
     local h = text_heights[key]
@@ -81,9 +81,9 @@ local function text_height(font, size)
     return h
 end
 
--- id - уникальное имя панели (ключ сохранённой позиции).
--- opts: title, x, y (позиция по умолчанию), width (минимальная), font, font_size.
--- Поле panel.hint (строка или nil) можно менять в любой момент - это подпись справа в шапке.
+-- id: unique panel name (key for its saved position).
+-- opts: title, x, y (default position), width (minimum), font, font_size.
+-- panel.hint (string or nil) can be changed at any time; it is the caption on the right of the header.
 function Panel.new(id, opts)
     assert(type(id) == "string" and id:match("^[%w_]+$"), "panel id: only letters, digits and _")
     opts = opts or {}
@@ -111,7 +111,7 @@ end
 
 --#region Content
 
--- элементы кадра переиспользуются, чтобы не создавать таблицы каждый кадр
+-- Reuse frame elements to avoid allocating tables every frame.
 local function push(self, kind)
     local n = self.count + 1
     self.count = n
@@ -124,12 +124,12 @@ local function push(self, kind)
     return item
 end
 
--- Начинает кадр панели; дальше Row / Text / Entry / Bar / Separator и End.
+-- Begin a panel frame; follow with Row / Text / Entry / Bar / Separator, then End.
 function Panel:Begin()
     self.count = 0
 end
 
--- Строка: название слева, значение справа. value и цвета необязательны.
+-- Row: name on the left, value on the right. The value and colors are optional.
 function Panel:Row(label, value, value_color, label_color)
     local item = push(self, "row")
     item.label = tostring(label)
@@ -142,24 +142,24 @@ function Panel:Text(text, color)
     self:Row(text, nil, nil, color)
 end
 
--- Сноска: мелкий приглушённый текст (например, пояснение под списком).
+-- Footnote: small muted text (for example, an explanation below a list).
 function Panel:Note(text, color)
     local item = push(self, "note")
     item.label = tostring(text)
     item.label_color = color
 end
 
--- Карточка: иконка слева, заголовок и подпись под ним, справа ряд маленьких иконок.
--- e.icon - handle картинки (ulib.icons); e.icon_w / e.icon_h - её размер при масштабе 100%
---   (по умолчанию 40x29 - пропорции иконки предмета);
--- e.title, e.subtitle (необязательно), e.title_color, e.subtitle_color;
--- e.chips - цветные плашки во второй строке перед подписью: { { text = "магия", color = Color(...) }, ... };
--- e.tag - короткая метка после заголовка («новое»), e.tag_color (по умолчанию акцентный);
--- e.badges - картинки справа: handle или { icon = handle, overlay = handle } (overlay - маленькая
---   иконка в правом нижнем углу, например предмет героя); нет картинки - серый прямоугольник;
---   e.badge_w / e.badge_h - размер (по умолчанию 20x20; для портретов героев - 36x20);
--- e.stripe - цвет отметки слева (например, срочность), e.highlight - та же отметка акцентного цвета.
--- Таблицу e можно создать один раз и передавать каждый кадр: панель её не меняет и не хранит.
+-- Card: icon on the left, title and subtitle below it, and a row of small icons on the right.
+-- e.icon: image handle (ulib.icons); e.icon_w / e.icon_h: size at 100% scale
+--   (default 40x29, matching an item icon aspect ratio);
+-- e.title, e.subtitle (optional), e.title_color, e.subtitle_color;
+-- e.chips: colored labels on the second line before the subtitle: { { text = "magic", color = Color(...) }, ... };
+-- e.tag: short label after the title ("new"); e.tag_color defaults to the accent color;
+-- e.badges: images on the right: handle or { icon = handle, overlay = handle } (overlay is a small
+--   icon in the bottom-right corner, for example a hero item); missing image: gray rectangle;
+--   e.badge_w / e.badge_h: size (default 20x20; hero portraits: 36x20);
+-- e.stripe: color of the mark on the left (for example, urgency); e.highlight uses the accent color for that mark.
+-- Create table e once and pass it each frame: the panel neither modifies nor stores it.
 function Panel:Entry(e)
     local item = push(self, "entry")
     item.icon = e.icon
@@ -179,7 +179,7 @@ function Panel:Entry(e)
     item.highlight = e.highlight
 end
 
--- Полоска прогресса, fraction в 0..1.
+-- Progress bar; fraction ranges from 0 to 1.
 function Panel:Bar(fraction, color)
     local item = push(self, "bar")
     item.fraction = max(0, min(1, fraction or 0))
@@ -207,7 +207,7 @@ end
 
 function Panel:_handle_mouse()
     local now = os.clock()
-    -- панель, которую перестали рисовать посреди перетаскивания, не должна держать мышь
+    -- A panel that stops being drawn during a drag must release the mouse.
     if dragging and dragging ~= self and now - dragging_seen > DRAG_TIMEOUT then
         dragging = nil
     end
@@ -233,24 +233,24 @@ function Panel:_handle_mouse()
         self.drag_dx, self.drag_dy = cx - self.x, cy - self.y
         return
     end
-    self:_clamp() -- размер панели или экрана мог измениться
+    self:_clamp() -- panel or screen dimensions may have changed
 end
 
 --#endregion
 
 --#region Layout and drawing
 
--- Размеры считаются в End по накопленным элементам, поэтому панель без задержки подстраивается под содержимое.
+-- End calculates dimensions from accumulated elements, so the panel adapts to its contents immediately.
 function Panel:End()
     refresh_theme()
     local s = theme.scale
-    local m = self.metrics -- размеры кадра; таблица одна на панель
+    local m = self.metrics -- frame dimensions; one table per panel
     m.s = s
     m.size = floor(self.font_size * s + 0.5)
     m.small = floor(self.font_size * 0.86 * s + 0.5)
-    m.size_h = text_height(self.font_title, m.size) -- жирный заголовок
-    m.row_h = text_height(self.font, m.size)        -- обычный текст
-    m.small_h = text_height(self.font, m.small)     -- мелкий текст и плашки
+    m.size_h = text_height(self.font_title, m.size) -- bold header
+    m.row_h = text_height(self.font, m.size)        -- normal text
+    m.small_h = text_height(self.font, m.small)     -- small text and labels
     m.pad = 10 * s
     m.line_h = px(max(m.size_h, m.row_h) + 6 * s)
     m.note_h = px(m.small_h + 6 * s)
@@ -258,7 +258,7 @@ function Panel:End()
     local width, height = self.min_width * s, m.pad * 2
     if self.title then
         local title_w = Render.TextSize(self.font_title, m.size, self.title).x
-        -- подпись в шапке - плашка: текст + поля по 6 px
+        -- Header caption label: text plus 6 px padding on each side
         self.hint_w = self.hint and Render.TextSize(self.font, m.small, self.hint).x + 12 * s or 0
         width = max(width, title_w + (self.hint and self.hint_w + 16 * s or 0) + m.pad * 2)
         height = height + m.line_h + 8 * s
@@ -288,8 +288,8 @@ function Panel:End()
     self:_draw(m)
 end
 
--- Ширина растёт сразу, а уменьшается, только если содержимое уже SHRINK_DELAY с стало уже:
--- иначе окно «дышит», когда меняется текст (метка «новое», подписи). После паузы в показе - сразу.
+-- Width grows immediately, but shrinks only after the contents have remained narrower for SHRINK_DELAY seconds:
+-- this prevents window jitter when text changes (the "new" tag or captions). After a gap in display, shrink immediately.
 function Panel:_stable_width(width)
     local now = os.clock()
     local was_hidden = now - (self.drawn_at or -math.huge) > 0.5
@@ -307,18 +307,18 @@ function Panel:_stable_width(width)
     return self.w
 end
 
--- ширина плашки с текстом (поля по 5 px)
+-- Width of a text label (5 px padding on each side)
 function Panel:_chip_w(text, m)
     return Render.TextSize(self.font, m.small, text).x + 10 * m.s
 end
 
--- ширина содержимого карточки; высоту кладёт в item.h
+-- Card content width; stores the height in item.h
 function Panel:_measure_entry(item, m)
     local s = m.s
     item.title_w = Render.TextSize(self.font_title, m.size, item.title).x
     item.tag_w = item.tag and self:_chip_w(item.tag, m) or 0
     local title_line_w = item.title_w + (item.tag and 6 * s + item.tag_w or 0)
-    -- вторая строка: плашки, затем подпись
+    -- Second line: labels, followed by the subtitle
     local line2_w = 0
     if item.chips then
         for _, chip in ipairs(item.chips) do
@@ -341,7 +341,7 @@ function Panel:_measure_entry(item, m)
         content_h = max(content_h, item.icon_h * s)
     end
     if item.badges_w > 0 then
-        -- уголок-иконка на картинке выступает за край на 3 px
+        -- The corner overlay icon extends 3 px beyond the image edge.
         width = width + item.badges_w + 16 * s + 3 * s
         content_h = max(content_h, item.bh + 3 * s)
     end
@@ -355,7 +355,7 @@ function Panel:_draw(m)
     local rounding = 6 * s
     Render.Shadow(Vec2(x, y), Vec2(x + w, y + h), theme.shadow, 18 * s, rounding, SHADOW_OUTSIDE, Vec2(0, 2 * s))
     Render.FilledRect(Vec2(x, y), Vec2(x + w, y + h), theme.background, rounding)
-    -- рамка акцентного цвета подсказывает, что панель сейчас можно двигать
+    -- An accent-colored border indicates that the panel can currently be moved.
     Render.Rect(Vec2(x, y), Vec2(x + w, y + h), Menu.Opened() and theme.accent or theme.outline, rounding)
 
     local left, right = px(x + pad), px(x + w - pad)
@@ -363,7 +363,7 @@ function Panel:_draw(m)
     if self.title then
         Render.Text(self.font_title, size, self.title, Vec2(left, px(cy + (m.line_h - m.size_h) / 2)), theme.text)
         if self.hint then
-            -- плашка по центру строки заголовка
+            -- Label centered in the header row
             local chip_h = px(m.small_h + 4 * s)
             local chip_top = px(cy + (m.line_h - chip_h) / 2)
             local chip_left = px(right - self.hint_w)
@@ -410,7 +410,7 @@ function Panel:_draw(m)
     end
 end
 
--- картинка справа в карточке: handle или { icon, overlay }
+-- Image on the right of a card: handle or { icon, overlay }
 function Panel:_draw_badge(badge, x, y, w, h, s)
     local icon, overlay = badge, nil
     if type(badge) == "table" then
@@ -422,7 +422,7 @@ function Panel:_draw_badge(badge, x, y, w, h, s)
         Render.FilledRect(Vec2(x, y), Vec2(x + w, y + h), theme.bar, 3 * s)
     end
     if overlay then
-        -- уголок: иконка предмета (88:64) в тёмной рамке, выступает за край картинки на 3 px
+        -- Corner overlay: item icon (88:64) in a dark frame, extending 3 px beyond the image edge
         local oh = px(h * 0.62)
         local ow = px(oh * 1.375)
         local ox, oy = x + w - ow + px(3 * s), y + h - oh + px(3 * s)
@@ -432,10 +432,10 @@ function Panel:_draw_badge(badge, x, y, w, h, s)
     end
 end
 
--- фон плашки - цвет текста с прозрачностью; кэш, чтобы не создавать Color каждый кадр
+-- Label background: text color with transparency; cached to avoid creating a Color every frame
 local chip_backgrounds = setmetatable({}, { __mode = "k" })
 
--- плашка: полупрозрачный фон цвета color и текст этим цветом; возвращает ширину
+-- Label: translucent background using color, with text in the same color; returns the width
 function Panel:_draw_chip(text, color, x, y, h, m)
     local w = px(self:_chip_w(text, m))
     local bg = chip_backgrounds[color]
@@ -455,7 +455,7 @@ function Panel:_draw_entry(item, m, left, right, top)
     Render.FilledRect(Vec2(left, top), Vec2(right, bottom), theme.card, 4 * s)
     local stripe = item.stripe or (item.highlight and theme.accent)
     if stripe then
-        -- узкая отметка по центру левого края
+        -- Narrow mark centered on the left edge
         local inset = px(7 * s)
         Render.FilledRect(Vec2(left, top + inset), Vec2(left + px(3 * s), bottom - inset), stripe, 2 * s)
     end

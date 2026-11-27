@@ -1,19 +1,19 @@
 -- ulib/http.lua
--- GET-запросы с JSON-ответом: кэш в памяти и на диске, склейка одинаковых запросов.
+-- GET requests with JSON responses: memory and disk caching, with duplicate requests coalesced.
 --
 --   local Http = require("ulib.http")
 --   Http.GetJSON("https://api.opendota.com/api/heroes", { ttl = 24 * 3600 }, function(data, err, cached)
 --       if data then ... end
 --   end)
---   Http.UrlEncode(sql) -- для параметров запроса (например, OpenDota explorer?sql=)
+--   Http.UrlEncode(sql) -- for query parameters (for example, OpenDota explorer?sql=)
 --
--- ttl - сколько секунд ответ считается свежим (0 - без кэша, ответ не хранится и в памяти). Если сеть не ответила, callback
--- получает устаревший кэш вместе с ошибкой. При попадании в кэш callback вызывается сразу,
--- ещё внутри GetJSON. Кэш на диске - configs/ulib_http_<хэш url>.json.
--- accept(data) -> bool (необязательно): ответ, который не прошёл проверку (например, {"err": ...}
--- с кодом 200), считается ошибкой и в кэш не попадает.
--- Запрос, на который нет ответа дольше timeout + 15 с, считается потерянным: ожидающие получают
--- ошибку, следующий такой же запрос уходит заново.
+-- ttl: seconds a response remains fresh (0 disables caching, including memory caching). If the network fails, callback
+-- receives stale cached data together with an error. A cache hit invokes callback immediately,
+-- before GetJSON returns. Disk cache: configs/ulib_http_<url_hash>.json.
+-- accept(data) -> bool (optional): a response that fails validation (for example, {"err": ...}
+-- with HTTP status 200) is treated as an error and is not cached.
+-- A request with no response after timeout + 15 seconds is considered lost: waiting callbacks receive
+-- an error, and the next identical request is sent again.
 
 local JSON = require("assets.JSON")
 local Store = require("ulib.store")
@@ -22,12 +22,12 @@ local Http = {}
 
 local HEADERS <const> = { ["User-Agent"] = "Umbrella/ulib", ["Accept"] = "application/json" }
 
--- модуль общий для всех скриптов, поэтому кэш и ожидающие запросы тоже общие
-local memory = {}  -- ключ -> { url, time, data }
-local pending = {} -- ключ -> { at, limit, callbacks, done }
-local LOST_AFTER <const> = 15 -- сверх timeout запроса
+-- This module is shared by all scripts, so the cache and pending requests are shared too.
+local memory = {}  -- key -> { url, time, data }
+local pending = {} -- key -> { at, limit, callbacks, done }
+local LOST_AFTER <const> = 15 -- extra seconds beyond the request timeout
 
--- FNV-1a, 32 бита: короткое имя файла кэша по url
+-- FNV-1a, 32 bits: a short cache filename derived from the URL
 local function hash(s)
     local h = 2166136261
     for i = 1, #s do
@@ -41,14 +41,14 @@ local function cached_entry(key, url, use_disk)
     if not entry and use_disk then
         entry = Store.Load("http_" .. key, nil)
         if entry and entry.url ~= url then
-            entry = nil -- совпал хэш другого url
+            entry = nil -- hash collision with a different URL
         end
         memory[key] = entry
     end
     return entry
 end
 
--- ошибка в callback одного скрипта не должна ломать остальных ожидающих
+-- An error in one script callback must not break other waiting callbacks.
 local function notify(callbacks, ...)
     for _, cb in ipairs(callbacks) do
         local ok, err = pcall(cb, ...)
@@ -58,14 +58,14 @@ local function notify(callbacks, ...)
     end
 end
 
--- Кодирование для query-строки: Http.UrlEncode("a b") --> "a%20b".
+-- Query-string encoding: Http.UrlEncode("a b") --> "a%20b".
 function Http.UrlEncode(s)
     return (s:gsub("[^%w%-_%.~]", function(c)
         return ("%%%02X"):format(c:byte())
     end))
 end
 
--- callback(data, err, cached): data - разобранный JSON или nil; cached - данные из кэша.
+-- callback(data, err, cached): data is parsed JSON or nil; cached indicates cached data.
 function Http.GetJSON(url, opts, callback)
     opts = opts or {}
     local ttl = opts.ttl or 0
@@ -83,7 +83,7 @@ function Http.GetJSON(url, opts, callback)
             waiting.callbacks[#waiting.callbacks + 1] = callback
             return
         end
-        -- ответа так и нет: ожидающим - ошибка, запрос отправляем заново
+        -- Still no response: report an error to waiting callbacks and resend the request.
         waiting.done = true
         notify(waiting.callbacks, entry and entry.data, "no response", entry ~= nil)
     end
@@ -125,9 +125,9 @@ function Http.GetJSON(url, opts, callback)
                 print("[ulib.http] cache not saved: " .. tostring(save_err))
             end
         else
-            memory[key] = nil -- без кэша: большой ответ (история матчей) не держим в памяти всю сессию
+            memory[key] = nil -- no caching: do not keep large responses (match history) in memory for the entire session
         end
-        -- опоздавший ответ всё равно попадает в кэш, но ожидающие уже получили ошибку
+        -- A late response is still cached, but waiting callbacks have already received an error.
         if not waiting.done then
             notify(waiting.callbacks, data, nil, false)
         end

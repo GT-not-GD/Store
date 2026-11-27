@@ -1,5 +1,5 @@
 local SABATONS = "item_berserkers_sabatons"
-local TAB_NAME = "Абуз Сабатонов"
+local TAB_NAME = "Sabatons Abuse"
 local CONFIG = "sabatons_threshold"
 local ITEM_IMAGES = "panorama/images/items/"
 local SQUARE_ITEM_IMAGES = "~/items_square/"
@@ -82,7 +82,7 @@ end
 
 local ui = {}
 do
-	local group = Menu.Create("Miscellaneous", "In Game", TAB_NAME, "Main", "Управление Сабатонами")
+	local group = Menu.Create("Miscellaneous", "In Game", TAB_NAME, "Main", "Sabatons Controls")
 	local main = group:Parent()
 	main:Parent():Image(SABATONS_IMAGE)
 	main:Image(SABATONS_IMAGE)
@@ -104,12 +104,12 @@ do
 	ui.beforeCast:Icon("\u{f890}")
 	ui.cancelAttack = group:Switch("Cancel Attack to Abuse", true, itemIcon("blade_mail"))
 
-	local thresholdGroup = Menu.Create("Miscellaneous", "In Game", TAB_NAME, "Автопорог", "Расчёт порога Sabatons")
+	local thresholdGroup = Menu.Create("Miscellaneous", "In Game", TAB_NAME, "Auto Threshold", "Sabatons Threshold Calculation")
 	thresholdGroup:Parent():Icon("\u{f021}")
 	ui.autoThreshold = thresholdGroup:Switch("Adaptive Threshold", true, "\u{f021}")
 	ui.margin = thresholdGroup:Slider("HP Reserve", 0, 200, 60, "%d HP")
 	ui.radius = thresholdGroup:Slider("Threat Search Radius", 300, 2000, 1200)
-	local overlay = Menu.Create("Miscellaneous", "In Game", TAB_NAME, "Автопорог", "Плашки Sabatons")
+	local overlay = Menu.Create("Miscellaneous", "In Game", TAB_NAME, "Auto Threshold", "Sabatons Labels")
 	ui.survival = overlay:Switch("Survival Chance", true, "\u{f21e}")
 	ui.notices = overlay:Switch("Top Notifications", true, "\u{f0f3}")
 	local noticeOptions = ui.notices:Gear("Threshold Notice Settings")
@@ -121,20 +121,20 @@ do
 	ui.trace = overlay:Switch("Cycle Log", true, "\u{f15c}")
 
 	if russian then
-		ui.autoThreshold:ForceLocalization("Автоматический порог")
-		ui.autoThreshold:ToolTip("Ползунок HP показывает рассчитанный порог. При выключении возвращается ручное значение.")
-		ui.margin:ForceLocalization("Запас к расчётному урону")
-		ui.radius:ForceLocalization("Радиус поиска угроз")
-		ui.survival:ForceLocalization("Шанс выжить")
-		ui.survival:ToolTip("Расчётная оценка по прогнозу урона, HP и времени переключения.")
-		ui.notices:ForceLocalization("Уведомление о смене")
-		ui.noticeSeconds:ForceLocalization("Показывать")
-		ui.pillScale:ForceLocalization("Размер")
-		ui.pillBlur:ForceLocalization("Размытие фона")
-		ui.pillCompact:ForceLocalization("Компактный вид")
-		ui.trace:ForceLocalization("Журнал цикла")
-		ui.healing:ForceLocalization("Использовать хил для абуза")
-		ui.beforeCast:ForceLocalization("Включение перед использованием")
+		ui.autoThreshold:ForceLocalization("Adaptive Threshold")
+		ui.autoThreshold:ToolTip("The HP slider shows the calculated threshold. Turning this off restores the manual value.")
+		ui.margin:ForceLocalization("Extra predicted-damage buffer")
+		ui.radius:ForceLocalization("Threat Search Radius")
+		ui.survival:ForceLocalization("Survival Chance")
+		ui.survival:ToolTip("Estimate based on predicted damage, HP, and toggle timing.")
+		ui.notices:ForceLocalization("Threshold Change Notification")
+		ui.noticeSeconds:ForceLocalization("Display Duration")
+		ui.pillScale:ForceLocalization("Size")
+		ui.pillBlur:ForceLocalization("Background Blur")
+		ui.pillCompact:ForceLocalization("Compact View")
+		ui.trace:ForceLocalization("Cycle Log")
+		ui.healing:ForceLocalization("Use Healing for Abuse")
+		ui.beforeCast:ForceLocalization("Enable Before Use")
 	else
 		ui.autoThreshold:ToolTip("The HP slider shows the calculated threshold. Turning this off restores the manual value.")
 	end
@@ -874,7 +874,7 @@ local function pillParts(compact, displayedChance, chance)
 		if not compact then
 			parts[#parts + 1] = {
 				font = fonts.normal,
-				text = russian and "Порог HP изменён на" or "HP threshold set to",
+				text = russian and "HP threshold set to" or "HP threshold set to",
 				color = colors.label,
 				gap = 5,
 			}
@@ -885,13 +885,13 @@ local function pillParts(compact, displayedChance, chance)
 
 	local parts = { { font = fonts.icon, text = "\u{f21e}", color = colors.accent, gap = 8 } }
 	if not compact then
-		parts[#parts + 1] = { font = fonts.normal, text = russian and "Порог HP" or "HP threshold", color = colors.label, gap = 5 }
+		parts[#parts + 1] = { font = fonts.normal, text = russian and "HP threshold" or "HP threshold", color = colors.label, gap = 5 }
 	end
 	parts[#parts + 1] = { font = fonts.bold, text = tostring(threshold()), color = colors.normal, gap = 10 }
 	if ui.survival:Get() then
 		parts[#parts + 1] = { separator = true, gap = 10 }
 		if not compact then
-			parts[#parts + 1] = { font = fonts.normal, text = russian and "Шанс выжить" or "Survival chance", color = colors.label, gap = 5 }
+			parts[#parts + 1] = { font = fonts.normal, text = russian and "Survival chance" or "Survival chance", color = colors.label, gap = 5 }
 		end
 		local color = chance < 25 and colors.bad or chance < 60 and colors.mid or colors.good
 		parts[#parts + 1] = { font = fonts.bold, text = ("%d%%"):format(displayedChance), color = color }

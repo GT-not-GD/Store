@@ -1,13 +1,13 @@
 local cursorCaster = {}
 
 --#region UI
-local tab = Menu.Create("Miscellaneous", "In Game", "Использование по курсору")
+local tab = Menu.Create("Miscellaneous", "In Game", "Cast toward cursor")
 tab:Icon("\u{f245}") 
 
-local group = tab:Create("Main"):Create("Использование по курсору")
+local group = tab:Create("Main"):Create("Cast toward cursor")
 
 local ui = {}
-ui.global_switch = group:Switch("Включить скрипт", true, "\u{f00c}")
+ui.global_switch = group:Switch("Enable script", true, "\u{f00c}")
 ui.force_switch = group:Switch("Force Staff / Hurricane Pike", true)
 ui.cookie_switch = group:Switch("Snapfire: Firesnap Cookie", true)
 --#endregion UI
@@ -90,7 +90,7 @@ local function SafePrepareUnitOrders(orders)
         local player = Players.GetLocal()
         if player and cursor then
             if not NPC.IsStunned(me) then
-                -- Добавляем начальный STOP, чтобы сбросить текущий вектор движения
+                -- Issue an initial STOP to reset the current movement direction
                 Player.PrepareUnitOrders(
                     player,
                     Enum.UnitOrder.DOTA_UNIT_ORDER_STOP,
@@ -172,9 +172,9 @@ cursorCaster.OnUpdate = function()
     local targetDir = GetFlatDirection(playerPos, pendingTargetPos, forwardDir)
     local dot2D = forwardDir:Dot2D(targetDir)
 
-    -- Порог 0.96 (около 16 градусов), чтобы поймать момент до того, как движок начнет шагать вперед
+    -- Use a threshold of 0.96 (about 16 degrees) to catch the moment before the engine starts moving forward
     if dot2D > 0.96 then
-        -- Жестко гасим инерцию шага
+        -- Immediately cancel movement inertia
         Player.PrepareUnitOrders(
             player,
             Enum.UnitOrder.DOTA_UNIT_ORDER_STOP,
@@ -184,7 +184,7 @@ cursorCaster.OnUpdate = function()
             false 
         )
         
-        -- Выдаем каст строго в очередь (true), чтобы он сработал в том же тике, без задержек
+        -- Queue the cast explicitly (true) so it executes in the same tick without delay
         Player.PrepareUnitOrders(
             player,
             Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_TARGET,

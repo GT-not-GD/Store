@@ -55,16 +55,16 @@ local function SetupMenu()
             or Menu.Create("Heroes", "Hero List", "Visage", name)
     end
 
-    local main_grp = group("Авто-ТП Гаргулий (Recall)")
+    local main_grp = group("Familiar Auto TP (Recall)")
     if main_grp then
-        ui_enabled          = main_grp:Switch("Включить синхронизацию ТП", true)
-        ui_safe_hide        = main_grp:Switch("Уводить в глубь леса перед ТП", true)
-        ui_hide_duration    = main_grp:Slider("Макс. время на отход в сейв-зону (сек)", 0.5, 3.0, 1.8, "%.1f s")
+        ui_enabled          = main_grp:Switch("Enable TP synchronization", true)
+        ui_safe_hide        = main_grp:Switch("Move deeper into the jungle before TP", true)
+        ui_hide_duration    = main_grp:Slider("Maximum time to retreat to safety (seconds)", 0.5, 3.0, 1.8, "%.1f s")
     end
 
-    local vis_grp = group("Интерфейс")
+    local vis_grp = group("Interface")
     if vis_grp then
-        ui_draw_hud         = vis_grp:Switch("Отображать статус и кулдаун", true)
+        ui_draw_hud         = vis_grp:Switch("Show status and cooldown", true)
     end
 end
 

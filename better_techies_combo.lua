@@ -1557,6 +1557,7 @@ local function reset_combo_state(keep_target)
         state.target = nil
         state.test_active_until = nil
         state.test_target = nil
+        state.hex_opener_confirmed = nil
     end
     state.committed = false
     state.refreshed = false
@@ -1579,6 +1580,11 @@ local function reset_combo_state(keep_target)
     if keep_target and entry and entry.hex_confirmed then
         state.done.Hex = true
         entry.hex_confirmed = nil
+    end
+    if keep_target and state.hex_opener_confirmed then
+        state.done.Hex = true
+        state.committed = true
+        state.hex_opener_confirmed = nil
     end
     if keep_target and entry and entry.root_confirmed then
         state.done.tazer_root = true
@@ -3022,36 +3028,72 @@ function extra.review_blast(me, now)
     return true
 end
 
+function extra.aggressive_hex_ready(me, target, now, extra_range)
+    if ui.mode:Get() ~= 0 then return false end
+    if state.done.Hex or (state.hex_attempts or 0) >= 4 or now < (state.hex_retry_at or 0) then return false end
+    if not is_valid_target(target) or not extra.combat_item_enabled("Hex") then return false end
+    if NPC.IsStunned(me) or NPC.IsChannellingAbility(me)
+        or NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_MUTED)
+        or is_magic_immune(target) or is_lotus_reflected(target) then return false end
+    local origin = Entity.GetAbsOrigin(me)
+    local point = Entity.GetAbsOrigin(target)
+    local dist_sq = dist_sq_2d(origin, point)
+    if is_linkens_protected(target) and not extra.is_linken_waiting(target, now) then
+        local br = extra.has_ready_linken_breaker(me, target)
+        if not br then return false end
+        local br_r = get_cast_range(me, br) + (extra_range or 0)
+        if dist_sq > br_r * br_r then return false end
+    end
+    local item = get_ready_item(me, ITEM_NAMES.Hex)
+    if not item then return false end
+    local range = get_cast_range(me, item) + (extra_range or 0)
+    return dist_sq <= range * range
+end
+
 function extra.aggressive_hex(me,target,now,opener)
     if ui.mode:Get()~=0 and not opener then return false end
-    if not opener and not state.did_leap and (state.step==2 or state.point_run and state.point_run.phase=="jump") then return false end
+    local in_leap=NPC.HasModifier(me,"modifier_techies_suicide_leap")
+    if not opener and not in_leap and not state.did_leap
+        and (state.step==2 or state.point_run and state.point_run.phase=="jump") then return false end
     local pending=state.hex_pending
     if pending then
         local valid=extra.valid_ability(pending.item)
-        if valid and Ability.GetCooldown(pending.item)>pending.cooldown+0.01 then
+        local confirmed=(valid and Ability.GetCooldown(pending.item)>pending.cooldown+0.01)
+            or is_item_on_cooldown(me,ITEM_NAMES.Hex)
+            or (is_valid_target(target) and NPC.HasState(target,Enum.ModifierState.MODIFIER_STATE_HEXED))
+        if confirmed then
             state.done.Hex=true
             state.hex_pending=nil
+            if opener then state.hex_opener_confirmed=true end
             extra.event_log("Hex","cast confirmed")
             return false
         end
-        if valid and Ability.IsInAbilityPhase(pending.item) then return opener and true or false end
-        if now<pending.until_at then
-            return (opener and now<(pending.quick_until or pending.until_at)) and true or false
+        if not is_valid_target(target) or is_magic_immune(target) or is_lotus_reflected(target) then
+            state.hex_pending=nil
+            state.done.Hex=nil
+            state.item_cast_at.Hex=nil
+            return false
         end
+        if valid then
+            local range=get_cast_range(me,pending.item)+160
+            if dist_sq_2d(Entity.GetAbsOrigin(me),Entity.GetAbsOrigin(target))>range*range then
+                state.hex_pending=nil
+                state.done.Hex=nil
+                state.item_cast_at.Hex=nil
+                return false
+            end
+        end
+        if valid and Ability.IsInAbilityPhase(pending.item) then return true end
+        if now<pending.until_at then return true end
         state.hex_pending=nil
         state.done.Hex=nil
         state.item_cast_at.Hex=nil
-        state.hex_retry_at=now+0.15
+        state.hex_retry_at=now+0.08
         extra.event_log("Hex","cast not confirmed; attempt="..(state.hex_attempts or 0))
         return false
     end
-    if not opener and not NPC.HasModifier(me,"modifier_techies_suicide_leap") and not state.did_leap then
-        local blast=NPC.GetAbility(me,"techies_suicide")
-        if ui.abilities:Get("Blast Off") and blast and Ability.GetLevel(blast)>0
-            and not Ability.IsHidden(blast) and Ability.GetCooldown(blast)<=0 then return false end
-    end
     if not is_valid_target(target) or not extra.combat_item_enabled("Hex") or state.done.Hex
-        or (state.hex_attempts or 0)>=2 or now<(state.hex_retry_at or 0) then return false end
+        or (state.hex_attempts or 0)>=4 or now<(state.hex_retry_at or 0) then return false end
     if NPC.IsStunned(me) or NPC.IsChannellingAbility(me)
         or NPC.HasState(me,Enum.ModifierState.MODIFIER_STATE_MUTED) or is_magic_immune(target) then return false end
     local item=get_ready_item(me,ITEM_NAMES.Hex)
@@ -3062,7 +3104,9 @@ function extra.aggressive_hex(me,target,now,opener)
     if dist_sq_2d(origin,point)>range*range then return false end
     for _, name in ipairs({"techies_suicide","techies_land_mines","techies_sticky_bomb","techies_reactive_tazer","techies_mutually_assured_destruction","techies_focused_detonate"}) do
         local ability=NPC.GetAbility(me,name)
-        if ability and Ability.IsInAbilityPhase(ability) then return opener and true or false end
+        if ability and Ability.IsInAbilityPhase(ability) then
+            return (name~="techies_suicide" and opener) and true or false
+        end
     end
     for _, names in pairs(ITEM_NAMES) do
         for _, name in ipairs(names) do
@@ -3072,18 +3116,18 @@ function extra.aggressive_hex(me,target,now,opener)
     end
     if is_lotus_reflected(target) then return false end
     if is_linkens_protected(target) then
-        if try_break_linken(me,target) or extra.is_linken_waiting(target,now) then return opener and true or false end
+        if try_break_linken(me,target) or extra.is_linken_waiting(target,now) then return true end
         return false
     end
     local cooldown=Ability.GetCooldown(item)
     if not cast_item_id(me,target,"Hex",nil,true) then return false end
-    local cast_wait=NPC.GetTimeToFace(me,target)+Ability.GetCastPoint(item)
+    local cast_wait=(not in_leap and math.max(0,NPC.GetTimeToFace(me,target)) or 0)+Ability.GetCastPoint(item)
     state.hex_attempts=(state.hex_attempts or 0)+1
     state.hex_pending={item=item,cooldown=cooldown,
         quick_until=now+cast_wait+0.06,
-        until_at=now+cast_wait+math.max(0.6,NetChannel.GetAvgLatency()*2+0.2)}
-    extra.event_log("Hex","priority cast; attempt="..state.hex_attempts.." in_leap="..tostring(NPC.HasModifier(me,"modifier_techies_suicide_leap")))
-    return opener and true or false
+        until_at=now+cast_wait+math.max(0.28,NetChannel.GetAvgLatency()*2+0.15)}
+    extra.event_log("Hex","priority cast; attempt="..state.hex_attempts.." in_leap="..tostring(in_leap))
+    return true
 end
 
 local function make_ground_pos(x, y, fallback_z)
@@ -4172,6 +4216,7 @@ end
 function extra.should_hold_slow_cast(me, target, now, mines_busy)
     if mines_busy then return true end
     if not is_valid_target(target) or is_magic_immune(target) then return false end
+    if state.hex_pending then return true end
     if state.item_cast_at and state.item_cast_at.Hex and (now - state.item_cast_at.Hex < 0.30) then
         return true
     end
@@ -4185,7 +4230,8 @@ function extra.should_hold_slow_cast(me, target, now, mines_busy)
         and not is_lotus_reflected(target)
         and (not is_linkens_protected(target) or extra.is_linken_waiting(target, now)) then
         local hex = get_ready_item(me, ITEM_NAMES.Hex)
-        if hex and dist_sq_2d(my_pos, target_pos) <= get_cast_range(me, hex)^2
+        local hex_r = hex and (get_cast_range(me, hex) + ((ui.mode:Get() == 0 and NPC.HasModifier(me, "modifier_techies_suicide_leap")) and 320 or 0)) or 0
+        if hex and dist_sq_2d(my_pos, target_pos) <= hex_r * hex_r
             and (ui.mode:Get() == 0 or stun_rem <= 1.6) then
             return true
         end
@@ -4556,7 +4602,7 @@ function extra.track_landing(me)
     end
     if not state.tazer_landing_until then return false end
     if state.blast_watch or state.hex_pending or state.root_pending or state.linken_pending or (state.ordered_run and state.ordered_run.pending) then return false end
-    if not extra.fountain_point and ui.mode:Get()==0 and not state.done.Hex and (state.hex_attempts or 0)<2
+    if not extra.fountain_point and ui.mode:Get()==0 and not state.done.Hex and (state.hex_attempts or 0)<4
         and not Input.IsInputCaptured() and (extra.normal_key_down() or extra.normal_input and extra.normal_input.active
             or state.test_active_until and now<state.test_active_until) then
         local target=is_valid_target(state.target) and state.target
@@ -4774,7 +4820,7 @@ do
         end
         local target = is_valid_target(state.target) and state.target or nil
         if target then update_target_tracker(target) end
-        extra.aggressive_hex(me,target,now)
+        if extra.aggressive_hex(me,target,now) then return end
         extra.aggressive_root(me,target,now)
         if extra.is_linken_casting(now) then return end
         if now<state.next_at then return end
@@ -4826,6 +4872,7 @@ do
         if not run.burst_deadline then run.burst_deadline = now + extra.mine_budget() + 3.5 end
         if now >= run.burst_deadline then extra.finish(); return end
         if extra.max_damage_setup(me,target,now) then return end
+        if in_leap and extra.aggressive_hex_ready(me, target, now, 320) then return end
         cast_tazer(me)
         if target and try_break_linken(me, target) and extra.is_linken_casting(now) then return end
         if not in_leap then extra.continue_mines(me, target, now) end
@@ -5125,7 +5172,7 @@ do
         if not point then extra.finish(); return end
         local target=target_for(me,point,run,now)
         if target then update_target_tracker(target) end
-        extra.aggressive_hex(me,target,now)
+        if extra.aggressive_hex(me,target,now) then return end
         extra.aggressive_root(me,target,now)
         if extra.is_linken_casting(now) then return end
         if now<state.next_at then return end
@@ -5763,7 +5810,7 @@ function script.OnUpdate()
     if not ui.enable:Get() or not extra.valid_npc(me) or not Entity.IsAlive(me) or NPC.GetUnitName(me) ~= "npc_dota_hero_techies" then
         extra.reset_normal_input()
         extra.cancel_fountain("disabled or hero unavailable")
-        if state.step > 0 or state.blink_entry or state.tazer_entry then
+        if state.step > 0 or state.blink_entry or state.tazer_entry or state.hex_pending then
             cancel_hero_orders(me)
             stop_combo()
         end
@@ -5796,7 +5843,7 @@ function script.OnUpdate()
     if not key_down then
         state.completed = false
         state.use_custom = nil
-        if state.step > 0 or state.blink_entry or state.tazer_entry then
+        if state.step > 0 or state.blink_entry or state.tazer_entry or state.hex_pending then
             cancel_hero_orders(me)
             stop_combo()
         end
@@ -5808,6 +5855,13 @@ function script.OnUpdate()
     end
     if state.use_custom == nil then state.use_custom = ui.custom_order:Get() end
     if state.step == 0 then
+        if ui.mode:Get() == 0 and not ui.blink_entry:Get() and not state.blink_entry then
+            local pre_target = (is_testing and state.test_target and is_valid_target(state.test_target) and state.test_target)
+                or Input.GetNearestHeroToCursor(Entity.GetTeamNum(me), Enum.TeamType.TEAM_ENEMY)
+            if state.hex_pending or extra.aggressive_hex_ready(me, pre_target, tracking_now, 0) then
+                if extra.aggressive_hex(me, pre_target, tracking_now, true) then return end
+            end
+        end
         if extra.update_tazer_entry(me,tracking_now,is_testing) then return end
         if extra.update_blink_entry(me,is_testing) then return end
     end
@@ -5891,7 +5945,7 @@ function script.OnUpdate()
 
     local now = GameRules.GetGameTime()
     if state.step~=10 then
-        extra.aggressive_hex(me,target,now)
+        if extra.aggressive_hex(me,target,now) then return end
         extra.aggressive_root(me,target,now)
         if extra.is_linken_casting(now) then return end
     end
@@ -6023,6 +6077,9 @@ function script.OnUpdate()
         end
 
         try_use_soul_ring(me)
+        if combo_mode == 0 and (state.hex_pending or extra.aggressive_hex_ready(me, target, now, 320)) then
+            return
+        end
         try_cast_veil(me, target, target_pos)
         try_cast_shiva(me, target_pos)
 
@@ -6044,7 +6101,7 @@ function script.OnUpdate()
         plant_mine(me,target)
         if combo_mode==0 then
             cast_tazer(me)
-            if not state.mine_pending and cast_bomb(me,target) then return end
+            if not extra.should_hold_slow_cast(me, target, now, state.mine_pending) and cast_bomb(me,target) then return end
         end
 
         if not NPC.HasModifier(me, "modifier_techies_suicide_leap") then
@@ -6320,7 +6377,7 @@ function script.OnUpdate()
         if not state.done.Hex and ui.use_items:Get("Hex") and extra.can_chain_hex(target, now) then
             local hex_item = get_ready_item(me, ITEM_NAMES.Hex)
             if hex_item then
-                local hex_r = get_cast_range(me, hex_item) + 150
+                local hex_r = get_cast_range(me, hex_item) + (combo_mode == 0 and 0 or 150)
                 if dist <= hex_r then
                     cast_item_id(me, target, "Hex")
                 else

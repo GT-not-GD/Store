@@ -202,17 +202,17 @@ local function initMenu()
         return
     end
 
-    local tab = root:Create("Курьер Gem")
+    local tab = root:Create("Courier Gem")
     if not tab or not tab.Create then
         return
     end
 
-    local main = tab:Create("Основное")
+    local main = tab:Create("Main")
     if not main or not main.Create then
         return
     end
 
-    local group = main:Create("Настройки")
+    local group = main:Create("Settings")
     if not group then
         return
     end
@@ -230,9 +230,9 @@ local function initMenu()
         return nil
     end
 
-    cfg.enabled = group.Switch and group:Switch("Включить", false) or nil
-    cfg.anyMode = group.Switch and group:Switch("Работать в любом режиме", false) or nil
-    cfg.maxDistance = makeSliderInt(group, "Дистанция поиска", 1000, 20000, 18000, "%d")
+    cfg.enabled = group.Switch and group:Switch("Enable", false) or nil
+    cfg.anyMode = group.Switch and group:Switch("Work in any game mode", false) or nil
+    cfg.maxDistance = makeSliderInt(group, "Search distance", 1000, 20000, 18000, "%d")
 
     if not cfg.enabled or not cfg.anyMode or not cfg.maxDistance then
         return
@@ -298,7 +298,7 @@ function script.OnUpdate()
     local minDelay = 0.8
 
     if state.awaitingGemAfterPickup then
-        -- Если курьер успел подобрать гем
+        -- If the courier managed to pick up the gem
         if courierHasGem(courier) then
             issueReturnToStash(courier, now, minDelay)
             state.awaitingGemAfterPickup = false
@@ -306,9 +306,9 @@ function script.OnUpdate()
             return
         end
 
-        -- Если предмет пропал с земли до того, как курьер его взял (кто-то другой забрал)
+        -- If the item disappeared from the ground before the courier picked it up (someone else took it)
         if not hasPhysicalItemByIndex(state.pendingPickupTargetIndex) then
-            -- Форсируем команду на возврат домой, игнорируя таймер спама (minDelay)
+            -- Force the return-home order, ignoring the order-rate timer (minDelay)
             if NPC and NPC.GetAbility and Ability and Ability.CastNoTarget then
                 local returnAbility = NPC.GetAbility(courier, "courier_return_stash_items")
                 if returnAbility then
@@ -317,7 +317,7 @@ function script.OnUpdate()
                 end
             end
 
-            -- Сбрасываем стейт ожидания только после отправки приказа
+            -- Reset the waiting state only after sending the order
             state.awaitingGemAfterPickup = false
             state.pendingPickupTargetIndex = -1
         end

@@ -1,19 +1,19 @@
 -- ulib/icons.lua
--- Иконки Dota из файлов игры (panorama/images/...): каждая загружается один раз, дальше - из кэша.
+-- Dota icons from game files (panorama/images/...): loaded once, then served from the cache.
 --
 --   local Icons = require("ulib.icons")
---   Icons.Item("black_king_bar")       -- можно и "item_black_king_bar"; пропорции 88:64
---   Icons.Hero("npc_dota_hero_lion")   -- маленькая квадратная иконка героя (как на миникарте)
---   Icons.HeroPortrait("npc_dota_hero_lion") -- портрет, как в таблице счёта; пропорции 128:72
+--   Icons.Item("black_king_bar")       -- also accepts "item_black_king_bar"; aspect ratio 88:64
+--   Icons.Hero("npc_dota_hero_lion")   -- small square hero icon, as on the minimap
+--   Icons.HeroPortrait("npc_dota_hero_lion") -- scoreboard portrait; aspect ratio 128:72
 --   Icons.Spell("lion_voodoo")
---   Icons.Image("panorama/images/...") -- любой путь
--- Возвращают handle для Render.Image / Panel:Entry или nil, если картинку загрузить не удалось.
--- Предметы, которые понадобятся точно, лучше загрузить на верхнем уровне скрипта, а не в первом кадре.
+--   Icons.Image("panorama/images/...") -- any path
+-- Return a handle for Render.Image / Panel:Entry, or nil if the image could not be loaded.
+-- Preload items that will definitely be needed at script scope, not in the first frame.
 
 local Icons = {}
 
--- модуль общий для всех скриптов, поэтому кэш тоже общий
-local cache = {} -- путь -> handle | false
+-- This module is shared by all scripts, so the cache is shared too.
+local cache = {} -- path -> handle | false
 
 function Icons.Image(path)
     local handle = cache[path]
