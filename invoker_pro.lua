@@ -1,3 +1,4 @@
+
 local qLocalization = (function()
 	local lib = {}
 
@@ -308,10 +309,13 @@ local qLocalization = (function()
 
 	return lib
 end)()
-
-
 local localization = qLocalization.new({
 	en = {
+		ivp_tab_main = "Main Settings",
+		ivp_tab_panels = "Panel Settings",
+		ivp_tab_auto = "Auto-use",
+		ivp_tab_binds = "Binds",
+		ivp_tab_individual = "Individual",
 		ivp_group_hero = "Combo",
 		ivp_group_items = "Items & Priority",
 		ivp_group_orbs = "Auto Orbs",
@@ -741,185 +745,203 @@ local localization = qLocalization.new({
 		ivp_combo_end_ghost_wex = "Switch Triple Wex After",
 		ivp_forge_spread = "Spread Forged Spirits Apart",
 		ivp_forge_spread_tip = "Positions multiple Forged Spirits at different angles so AoE/cleave cannot kill both easily.",
+		ivp_ss_in_invis = "Cast while invisible",
+		ivp_ss_in_invis_tip = "Allow Auto Sun Strike and Cataclysm to cast while invisible; casting breaks invisibility.",
+		ivp_ss_cam_move = "Move camera",
+		ivp_ss_cam_move_tip = "Move camera to off-screen Auto Sun Strike target before casting.",
+		ivp_gear_ss_cam = "Camera settings",
+		ivp_ss_cam_only = "SS only inside camera",
+		ivp_ss_cam_only_tip = "Only cast Auto Sun Strike when target point is inside camera view; waits for camera move if enabled.",
+		ivp_ss_cam_return = "Return camera after SS",
+		ivp_ss_cam_return_tip = "Return camera to previous position after Sun Strike lands; manual camera movement cancels return.",
+		ivp_ss_cam_return_delay = "Return delay",
+		ivp_ss_cam_return_delay_tip = "Seconds after Sun Strike impact before returning camera.",
+		ivp_ss_cam_cd = "Camera move cooldown",
+		ivp_ss_cam_cd_tip = "Minimum seconds between automatic off-screen camera moves.",
 	},
 	ru = {
-		ivp_group_hero = "Combo",
-		ivp_group_items = "Items & Priority",
-		ivp_group_orbs = "Auto Orbs",
-		ivp_group_cd_panel = "Spell Bar",
-		ivp_group_builder = "Combo Builder",
-		ivp_group_combo_bar = "Combo Bar",
-		ivp_group_interrupt = "Auto Interrupt",
-		ivp_group_assist = "Survival & Diagnostics",
-		ivp_group_slot_binds = "Combo Slot Selection",
-		ivp_group_self_binds = "Self Cast Binds",
-		ivp_group_spell_binds = "Quick Prepare Spells",
-		ivp_group_target = "Target Selection",
-		ivp_group_hitrun = "Hit and Run",
-		ivp_group_units = "Unit Controller",
-		ivp_group_hud_ind = "Ability & Item Indicators",
-		ivp_enable = "Enable",
-		ivp_enable_tip = "Master switch for Invoker Pro.",
-		ivp_gear_extra = "Dynamic & Timing",
-		ivp_debug = "Debug log",
-		ivp_debug_tip = "Writes invoke, combo, and timing info to log.",
-		ivp_manual_pause = "Manual order pause",
-		ivp_manual_pause_tip = "Pause Auto Orbs after your own ability or orb order.",
-		ivp_timing_offset = "Landing Timing Offset",
-		ivp_timing_offset_tip = "Fine-tune Tornado/Eul drop timing (negative = cast earlier).",
-		ivp_smart_tornado = "Smart Tornado Gate",
-		ivp_smart_tornado_tip = "Avoid lifting enemy when allies are already hitting in melee/close range.",
-		ivp_tornado_escape_check = "Hex/Silence Before Tornado",
-		ivp_tornado_escape_check_tip = "If target has ready BKB or escape and Hex/Orchid is ready, control before Tornado.",
-		ivp_smart_dyn_ss = "Smart Dynamic Sun Strike",
-		ivp_smart_dyn_ss_tip = "In Dynamic, cast Sun Strike only under disable, cyclone, or heavy Ice Wall + Cold Snap slow.",
-		ivp_dyn_spells = "Dynamic Combo Spells",
-		ivp_dyn_spells_tip = "Enable or disable specific spells in Dynamic mode.",
-		ivp_fog_combo_time = "Continue Combo in Fog",
-		ivp_fog_combo_time_tip = "Seconds to keep casting AoE and timing spells onto last known position after target enters fog.",
-		ivp_fog_chase = "Chase Into Fog",
-		ivp_fog_chase_tip = "Walk into unwarded fog toward last seen target position during combo.",
-		ivp_combo_key = "Target Combo",
-		ivp_combo_key_tip = "Hold to run active combo on locked target.",
-		ivp_cursor_key = "Cursor Combo",
-		ivp_cursor_key_tip = "Hold to cast combo at ground cursor point.",
-		ivp_gear_cursor = "Cursor behavior",
-		ivp_cursor_follow = "Follow live cursor",
-		ivp_cursor_follow_tip = "Update aim point continuously instead of locking on press.",
-		ivp_precast_mode = "Prepare Spells",
-		ivp_precast_mode_tip = "Automatically invoke opening spells from active slot.",
-		ivp_precast_off = "Off",
-		ivp_precast_key_mode = "By Key",
-		ivp_precast_auto = "Always",
-		ivp_precast_key = "Preparation Key",
-		ivp_precast_key_tip = "Prepare opening spells while holding this key.",
-		ivp_precast_d = "First Spell in Slot D",
-		ivp_precast_d_tip = "Place first combo spell into slot D during preparation.",
-		ivp_cast_crafted = "Use Ready Spells First",
-		ivp_cast_crafted_tip = "In Dynamic mode prefer suitable spells already in D/F.",
-		ivp_continue_dynamic = "Continue with Dynamic",
-		ivp_continue_dynamic_tip = "Keep casting Dynamic actions after a custom slot finishes.",
-		ivp_items_enable = "Item Usage & Conditions",
-		ivp_items_enable_tip = "Allow automatic item casts during combos.",
-		ivp_gear_item_cond = "Item Conditions",
-		ivp_bkb_enemies = "BKB Min Enemies",
-		ivp_bkb_enemies_tip = "Minimum enemies nearby to trigger BKB in combo.",
-		ivp_bkb_hp = "BKB Below HP",
-		ivp_bkb_hp_tip = "Also trigger BKB when hero HP falls below this percent.",
-		ivp_hex_no_overlap = "Avoid Hex Overlap",
-		ivp_hex_no_overlap_tip = "Chain Hex cleanly when stun or cyclone is ending.",
-		ivp_mhammer_control_only = "Hammer/Starforge Only on Control",
-		ivp_mhammer_control_only_tip = "Never channel Meteor Hammer or Starforge on an uncontrolled enemy in Dynamic.",
-		ivp_refresher_min_cd = "Refresher Min Spells CD",
-		ivp_refresher_min_cd_tip = "Use Refresher only when at least this many core spells are on CD.",
-		ivp_blink_safe_dist = "Blink Offset Distance",
-		ivp_blink_safe_dist_tip = "Keep this distance from target when blinking in.",
-		ivp_items = "Offensive Items",
-		ivp_items_tip = "Drag to set priority; click to toggle items in combo.",
-		ivp_self_items = "Defensive Items",
-		ivp_self_items_tip = "Self buffs triggered by combat conditions during combo.",
-		ivp_linkens = "Break Linken's Sphere",
-		ivp_linkens_tip = "Drag to set priority for breaking spell block.",
-		ivp_auto_orbs = "Auto Orbs",
-		ivp_auto_orbs_tip = "Return default orbs after casts and switch Q/W/E dynamically.",
-		ivp_gear_orbs = "Orb Settings",
-		ivp_default_orb = "Default Return Orb",
-		ivp_default_orb_tip = "Automatically return 3 orbs after spells or attacks when idle.",
-		ivp_orb_def_e = "Exort (Damage)",
-		ivp_orb_def_q = "Quas (Regen)",
-		ivp_orb_def_w = "Wex (Speed)",
-		ivp_orb_def_none = "Do Not Return",
-		ivp_default_orb_delay = "Return Delay",
-		ivp_default_orb_delay_tip = "Wait time after casting before restoring default orbs.",
-		ivp_quas_hp = "Quas Below HP",
-		ivp_quas_hp_tip = "Switch to triple Quas below this HP percentage.",
-		ivp_wex_walk = "Wex Walk Delay",
-		ivp_wex_walk_tip = "Continuous move duration before switching to triple Wex.",
-		ivp_exort_attack = "Exort on Attack",
-		ivp_exort_attack_tip = "Switch to triple Exort immediately when attacking.",
-		ivp_orb_no_invis = "Keep Ghost Walk Safe",
-		ivp_orb_no_invis_tip = "Never switch orbs while invisible.",
-		ivp_orb_mode = "Orb Work Mode",
-		ivp_orb_mode_tip = "Choose when Auto Orbs may change active spheres.",
-		ivp_orb_outside = "Outside Combo",
-		ivp_orb_always = "Always",
-		ivp_orb_combo = "Combo Only",
-		ivp_orb_allowed = "Allowed Orbs",
-		ivp_orb_allowed_tip = "Orbs permitted for automatic switching.",
-		ivp_cd_panel = "Show Spell Bar",
-		ivp_cd_panel_tip = "Shows Invoker spells and cooldowns.",
-		ivp_cd_scale = "Spell Bar Size",
-		ivp_cd_style = "Panel Style",
-		ivp_style_classic = "Classic",
-		ivp_style_rounded = "Rounded",
-		ivp_style_titan = "Titan",
-		ivp_cd_click_invoke = "Click to Invoke",
-		ivp_cd_click_invoke_tip = "Left click any spell icon to invoke it immediately.",
-		ivp_cd_orient = "Spell Bar Layout",
-		ivp_cd_orient_h = "Horizontal",
-		ivp_cd_orient_v = "Vertical",
-		ivp_cd_orient_g = "Grid 2x5",
-		ivp_cd_format = "Format",
-		ivp_cd_fmt_compact = "Compact",
-		ivp_cd_fmt_extended = "Extended (Orbs & D/F)",
-		ivp_cd_filter = "Ability Filter",
-		ivp_cd_flt_any = "Any",
-		ivp_cd_flt_cd = "On Cooldown Only",
-		ivp_cd_show_cd = "Show Cooldown Timers",
-		ivp_hide_under_menu = "Hide When Menu Open",
-		ivp_builder_key = "Open Combo Builder",
-		ivp_builder_key_tip = "Toggle the 12-slot interactive Combo Builder.",
-		ivp_builder_scale = "Builder Size",
-		ivp_slot_count = "Builder Slots Count",
-		ivp_slot_count_tip = "Number of editable combo slots shown (up to 12).",
-		ivp_reset_combos = "Reset Default Combos",
-		ivp_combo_bar = "Show Combo Bar",
-		ivp_combo_bar_tip = "Compact on-screen bar for switching active combo slot.",
-		ivp_combo_bar_scale = "Combo Bar Size",
-		ivp_combo_bar_status = "Show Execution Status",
-		ivp_combo_bar_preview = "Show Slot Queue Preview",
-		ivp_auto_interrupt = "Auto Interrupt Casts",
-		ivp_auto_interrupt_tip = "Cancel nearby enemy channels and teleports.",
-		ivp_interrupt_spells = "Interrupt Spells",
-		ivp_interrupt_spells_tip = "Drag to order Cold Snap or Tornado priority.",
-		ivp_interrupt_tp = "Cancel Teleports",
-		ivp_interrupt_channels = "Cancel Channeled Spells",
-		ivp_interrupt_invoke = "Allow Invoke to Interrupt",
-		ivp_interrupt_invoke_tip = "Invoke Cold Snap or Tornado if not currently in D/F.",
-		ivp_auto_ghost_hp = "Panic Ghost Walk",
-		ivp_auto_ghost_hp_tip = "Invoke and cast Ghost Walk on critical HP near enemies.",
-		ivp_gear_ghost = "Panic Threshold",
-		ivp_ghost_hp_pct = "Trigger Below HP",
-		ivp_ghost_wex_after = "Switch Wex After Ghost",
-		ivp_def_tornado = "Self-Save Defensive Tornado",
-		ivp_def_tornado_tip = "Lift solo pursuing enemy with Tornado when HP is low and no allies nearby.",
-		ivp_gear_def_tornado = "Defensive Tornado Settings",
-		ivp_def_tornado_hp = "Below Hero HP",
-		ivp_def_tornado_range = "Enemy Threat Distance",
-		ivp_slot_bind_d = "Select Dynamic D",
-		ivp_slot_bind_1 = "Select Combo 1",
-		ivp_slot_bind_2 = "Select Combo 2",
-		ivp_slot_bind_3 = "Select Combo 3",
-		ivp_slot_bind_4 = "Select Combo 4",
-		ivp_slot_bind_5 = "Select Combo 5",
-		ivp_slot_bind_6 = "Select Combo 6",
-		ivp_slot_bind_7 = "Select Combo 7",
-		ivp_slot_bind_8 = "Select Combo 8",
-		ivp_slot_bind_9 = "Select Combo 9",
-		ivp_slot_bind_10 = "Select Combo 10",
-		ivp_slot_bind_11 = "Select Combo 11",
-		ivp_slot_bind_12 = "Select Combo 12",
+		ivp_tab_main = "Главные настройки",
+		ivp_tab_panels = "Настройки панелей",
+		ivp_tab_auto = "Автоиспользование",
+		ivp_tab_binds = "Бинды",
+		ivp_tab_individual = "Индивидуальные настройки",
+		ivp_group_hero = "Настройки героя",
+		ivp_group_items = "Настройки предметов",
+		ivp_group_orbs = "Настройки переключателя",
+		ivp_group_cd_panel = "Панель перезарядок",
+		ivp_group_builder = "Комбо билдер",
+		ivp_group_combo_bar = "Панель комбо",
+		ivp_group_interrupt = "Настройки прерывания",
+		ivp_group_assist = "Спасение и логи",
+		ivp_group_slot_binds = "Быстрый выбор слота",
+		ivp_group_self_binds = "Применение на себя",
+		ivp_group_spell_binds = "Предварительный каст",
+		ivp_group_target = "Выбор цели",
+		ivp_group_hitrun = "Атака и движение",
+		ivp_group_units = "Контроллер юнитов",
+		ivp_group_hud_ind = "Индикатор способностей и предметов",
+		ivp_enable = "Включить",
+		ivp_enable_tip = "Главный переключатель Invoker Pro.",
+		ivp_gear_extra = "Динамика и тайминги",
+		ivp_debug = "Подробный лог",
+		ivp_debug_tip = "Пишет в лог шаги инвока, комбо и таймингов.",
+		ivp_manual_pause = "Пауза после ручного приказа",
+		ivp_manual_pause_tip = "Приостановка автосфер после нажатия ваших способностей или сфер.",
+		ivp_timing_offset = "Коррекция тайминга ветров",
+		ivp_timing_offset_tip = "Точная подстройка падения под ветра/Еул (отрицательное = раньше).",
+		ivp_smart_tornado = "Умное Tornado",
+		ivp_smart_tornado_tip = "Не поднимает цель в ветра, если союзники рядом уже бьют врага.",
+		ivp_tornado_escape_check = "Сайленс/Хекс до Tornado",
+		ivp_tornado_escape_check_tip = "Если у врага готов эскейп/BKB и доступен Хекс/Орчид, жмет контроль до ветров.",
+		ivp_smart_dyn_ss = "Умный Sun Strike в Динамике",
+		ivp_smart_dyn_ss_tip = "В Динамике кидает СС только под контроль, ветра или замедление стенкой и снэпом.",
+		ivp_dyn_spells = "Заклинания в Динамике",
+		ivp_dyn_spells_tip = "Какие способности разрешены в динамическом комбо.",
+		ivp_fog_combo_time = "Память цели в тумане",
+		ivp_fog_combo_time_tip = "Сколько секунд продолжать тайминги и AoE касты в последнюю точку после ухода цели в туман войны.",
+		ivp_fog_chase = "Идти в туман за целью",
+		ivp_fog_chase_tip = "Разрешить авто-сближению заходить в туман без вижна при удержании комбо.",
+		ivp_combo_key = "Клавиша комбо",
+		ivp_combo_key_tip = "Удерживайте для выполнения выбранного комбо по цели.",
+		ivp_cursor_key = "Комбо по курсору",
+		ivp_cursor_key_tip = "Удерживайте для прокаста в точку под курсором.",
+		ivp_gear_cursor = "Наведение курсора",
+		ivp_cursor_follow = "Следовать за курсором",
+		ivp_cursor_follow_tip = "Обновлять точку в реальном времени вместо фиксации при нажатии.",
+		ivp_precast_mode = "Режим предвар. каста",
+		ivp_precast_mode_tip = "Автоматически вызывать стартовые спеллы выбранного слота.",
+		ivp_precast_off = "Выкл",
+		ivp_precast_key_mode = "Клавиша",
+		ivp_precast_auto = "Всегда",
+		ivp_precast_key = "Клавиша предвар. каста",
+		ivp_precast_key_tip = "Готовит первые спеллы комбо пока клавиша удержана.",
+		ivp_precast_d = "Предвар. каст в D",
+		ivp_precast_d_tip = "Ставить первый спелл комбо именно в слот D при подготовке.",
+		ivp_cast_crafted = "Кастовать, если создано",
+		ivp_cast_crafted_tip = "В Динамике сначала тратит подходящие готовые спеллы из D/F.",
+		ivp_continue_dynamic = "Переключить на динамическое",
+		ivp_continue_dynamic_tip = "Продолжать динамическим комбо после завершения слота 1-12.",
+		ivp_items_enable = "Использование предметов",
+		ivp_items_enable_tip = "Разрешает автокаст предметов внутри комбо.",
+		ivp_gear_item_cond = "Условия предметов",
+		ivp_bkb_enemies = "BKB мин врагов рядом",
+		ivp_bkb_enemies_tip = "Сколько врагов рядом нужно для авто-нажатия BKB в комбо.",
+		ivp_bkb_hp = "BKB при ХП ниже",
+		ivp_bkb_hp_tip = "Также нажимать BKB, если здоровье упало ниже этого процента.",
+		ivp_hex_no_overlap = "Не перебивать контроль Хексом",
+		ivp_hex_no_overlap_tip = "Чейнить Hex в конец стана или ветров без наложения.",
+		ivp_mhammer_control_only = "Хаммер/Старфордж только под контроль",
+		ivp_mhammer_control_only_tip = "В Динамике и умных предметах не ченнелит Хаммер/Старфордж в бегущую цель.",
+		ivp_refresher_min_cd = "Refresher мин спеллов в КД",
+		ivp_refresher_min_cd_tip = "Жать Refresher только если столько способностей на перезарядке.",
+		ivp_blink_safe_dist = "Отступ блинка от цели",
+		ivp_blink_safe_dist_tip = "На каком расстоянии от врага останавливаться после блинка.",
+		ivp_items = "Атакующие предметы",
+		ivp_items_tip = "Перетаскивайте для приоритета; клик включает или отключает.",
+		ivp_self_items = "Командные и сейв предметы",
+		ivp_self_items_tip = "Защитные предметы, используемые в комбо по условиям.",
+		ivp_linkens = "Сбитие Линки",
+		ivp_linkens_tip = "Приоритет предметов и Cold Snap для сбивания Linken's Sphere перед комбо.",
+		ivp_auto_orbs = "Авто-переключение сфер",
+		ivp_auto_orbs_tip = "Возвращает 3 сферы после каста и переключает Quas/Wex/Exort.",
+		ivp_gear_orbs = "Пороги и возврат сфер",
+		ivp_default_orb = "Дефолт сферы после каста",
+		ivp_default_orb_tip = "Какие 3 сферы возвращать автоматически после кастов и тычек.",
+		ivp_orb_def_e = "Exort (Урон тычки)",
+		ivp_orb_def_q = "Quas (Реген)",
+		ivp_orb_def_w = "Wex (Скорость)",
+		ivp_orb_def_none = "Не возвращать",
+		ivp_default_orb_delay = "Задержка возврата",
+		ivp_default_orb_delay_tip = "Через сколько секунд после каста возвращать дефолтные сферы.",
+		ivp_quas_hp = "Quas при ХП ниже",
+		ivp_quas_hp_tip = "Включать три Quas при здоровье ниже порога.",
+		ivp_wex_walk = "Время бега для Wex",
+		ivp_wex_walk_tip = "Сколько идти без остановки перед включением трех Wex.",
+		ivp_exort_attack = "Exort при атаке",
+		ivp_exort_attack_tip = "Мгновенно ставить три Exort в момент атаки.",
+		ivp_orb_no_invis = "Не сбивать Ghost Walk",
+		ivp_orb_no_invis_tip = "Никогда не менять сферы под действием невидимости.",
+		ivp_orb_mode = "Тип работы",
+		ivp_orb_mode_tip = "Когда разрешено менять сферы автоматически.",
+		ivp_orb_outside = "Вне комбо",
+		ivp_orb_always = "Всегда",
+		ivp_orb_combo = "В комбо",
+		ivp_orb_allowed = "Сферы для переключения",
+		ivp_orb_allowed_tip = "Какие сферы разрешено включать автоматически.",
+		ivp_cd_panel = "Включить панель",
+		ivp_cd_panel_tip = "Отображает заклинания Инвокера и их перезарядки.",
+		ivp_cd_scale = "Размер",
+		ivp_cd_style = "Стиль иконки",
+		ivp_style_classic = "Классика",
+		ivp_style_rounded = "Закругленный",
+		ivp_style_titan = "Титан",
+		ivp_cd_click_invoke = "Клик для создания",
+		ivp_cd_click_invoke_tip = "Левый клик по иконке сразу инвокает спелл.",
+		ivp_cd_orient = "Ориентация",
+		ivp_cd_orient_h = "Горизонтально",
+		ivp_cd_orient_v = "Вертикально",
+		ivp_cd_orient_g = "Сетка 2x5",
+		ivp_cd_format = "Формат",
+		ivp_cd_fmt_compact = "Компактный",
+		ivp_cd_fmt_extended = "Расширенный (сферы и D/F)",
+		ivp_cd_filter = "Типы способностей",
+		ivp_cd_flt_any = "Любой",
+		ivp_cd_flt_cd = "Только в КД",
+		ivp_cd_show_cd = "Показывать таймеры КД",
+		ivp_hide_under_menu = "Скрывать при открытом меню",
+		ivp_builder_key = "Открыть Комбо Билдер",
+		ivp_builder_key_tip = "Открывает или скрывает редактор 12 слотов комбо на экране.",
+		ivp_builder_scale = "Размер",
+		ivp_slot_count = "Слотов в комбо",
+		ivp_slot_count_tip = "Сколько слотов доступно для настройки и показа (до 12).",
+		ivp_reset_combos = "Сбросить до стандартных комбо",
+		ivp_combo_bar = "Включить панель комбо",
+		ivp_combo_bar_tip = "Компактная полоска на экране для выбора активного слота.",
+		ivp_combo_bar_scale = "Размер",
+		ivp_combo_bar_status = "Показывать статус каста",
+		ivp_combo_bar_preview = "Иконки очереди слота",
+		ivp_auto_interrupt = "Прерывать способности",
+		ivp_auto_interrupt_tip = "Автоматически сбивает вражеские касты и телепорты рядом.",
+		ivp_interrupt_spells = "Способности для прерывания",
+		ivp_interrupt_spells_tip = "Приоритет Cold Snap и Tornado для сбивания.",
+		ivp_interrupt_tp = "Сбитие телепортов",
+		ivp_interrupt_channels = "Прерывать способности",
+		ivp_interrupt_invoke = "Инвокать для сбития",
+		ivp_interrupt_invoke_tip = "Автоматически набирать Cold Snap или Tornado, если их нет в D/F.",
+		ivp_auto_ghost_hp = "Авто Ghost Walk при лоу ХП",
+		ivp_auto_ghost_hp_tip = "Срочно нажимает Ghost Walk при критическом здоровье рядом с врагом.",
+		ivp_gear_ghost = "Порог спасения",
+		ivp_ghost_hp_pct = "Срабатывать ниже ХП",
+		ivp_ghost_wex_after = "Включать Wex после инвиза",
+		ivp_def_tornado = "Сейв Tornado при преследовании",
+		ivp_def_tornado_tip = "Поднимает одиночного врага в ветра, если вас догоняют на лоу ХП без союзников.",
+		ivp_gear_def_tornado = "Настройки сейв-ветров",
+		ivp_def_tornado_hp = "Ниже ХП героя",
+		ivp_def_tornado_range = "Дистанция врага",
+		ivp_slot_bind_d = "Выбрать Динамик D",
+		ivp_slot_bind_1 = "Слот #1",
+		ivp_slot_bind_2 = "Слот #2",
+		ivp_slot_bind_3 = "Слот #3",
+		ivp_slot_bind_4 = "Слот #4",
+		ivp_slot_bind_5 = "Слот #5",
+		ivp_slot_bind_6 = "Слот #6",
+		ivp_slot_bind_7 = "Слот #7",
+		ivp_slot_bind_8 = "Слот #8",
+		ivp_slot_bind_9 = "Слот #9",
+		ivp_slot_bind_10 = "Слот #10",
+		ivp_slot_bind_11 = "Слот #11",
+		ivp_slot_bind_12 = "Слот #12",
 		ivp_bind_self_ghost = "Ghost Walk",
-		ivp_gear_self_ghost = "Ghost Walk Settings",
-		ivp_self_ghost_wex = "Switch Triple Wex After",
-		ivp_bind_self_alacrity = "Self Alacrity",
-		ivp_spell_bind_quick = "Quick Cast After Invoke",
-		ivp_spell_bind_quick_tip = "Automatically cast spell once right after hot-invoke finishes.",
-		ivp_sb_mode_lbl = "Cast Mode",
-		ivp_sb_mode_global = "Use Global Setting",
-		ivp_sb_mode_cast = "Always Quick Cast",
-		ivp_sb_mode_inv = "Invoke Only",
-		ivp_sb_wall_angled = "Auto Angled Placement",
+		ivp_gear_self_ghost = "Настройки Ghost Walk",
+		ivp_self_ghost_wex = "Ставить три Wex после инвиза",
+		ivp_bind_self_alacrity = "Alacrity на себя",
+		ivp_spell_bind_quick = "Быстрый каст после Invoke",
+		ivp_spell_bind_quick_tip = "Сразу применяет заклинание в курсор или врага после инвока.",
+		ivp_sb_mode_lbl = "Режим нажатия",
+		ivp_sb_mode_global = "Как в общей настройке",
+		ivp_sb_mode_cast = "Всегда быстро кастовать",
+		ivp_sb_mode_inv = "Только набрать",
+		ivp_sb_wall_angled = "Умная стенка под углом",
 		ivp_sb_cold_snap = "Cold Snap",
 		ivp_sb_ice_wall = "Ice Wall",
 		ivp_sb_emp = "EMP",
@@ -929,146 +951,146 @@ local localization = qLocalization.new({
 		ivp_sb_sun_strike = "Sun Strike",
 		ivp_sb_chaos_meteor = "Chaos Meteor",
 		ivp_sb_forge_spirit = "Forge Spirit",
-		ivp_target_style = "Target Lock Style",
-		ivp_target_locked = "Locked",
-		ivp_target_free = "Closest to Cursor",
-		ivp_target_radius = "Search Radius",
-		ivp_target_indicator = "Show Target Ring",
-		ivp_target_works_on = "Works On",
-		ivp_target_works_on_tip = "Additional unit types eligible as combo targets.",
-		ivp_target_unsafe = "Unsafe Target Select",
-		ivp_target_unsafe_tip = "Prefer closest enemy to hero even outside cursor lock.",
-		ivp_no_target_mode = "If No Target",
-		ivp_no_target_move = "Move to Cursor",
-		ivp_no_target_idle = "Stay Still",
-		ivp_hitrun = "Hit and Run",
-		ivp_hitrun_tip = "Cancel backswing and step between attacks in combo.",
-		ivp_attack_in_combo = "Attack in Combo",
-		ivp_move_style = "Combo Movement",
-		ivp_move_enemy = "To Enemy",
-		ivp_move_cursor = "To Cursor",
-		ivp_move_none = "Stay Still",
-		ivp_keep_distance = "Keep Distance %",
-		ivp_kiting = "Kiting (Step Back in Melee)",
-		ivp_kiting_tip = "Step away between attacks if target gets too close.",
-		ivp_unit_control = "Units in Combo",
-		ivp_unit_control_tip = "Command Forged Spirits and illusions during combo.",
-		ivp_unit_types = "Controlled Unit Types",
-		ivp_unit_attack = "Attack Combo Target",
-		ivp_unit_bodyblock = "Bodyblock Running Target",
-		ivp_unit_utility = "Forged Spirit Micro Utility",
-		ivp_unit_utility_tip = "Wake allies from Bane Nightmare and spread Forged Spirits around targets.",
-		ivp_gear_unit_util = "Spirit Micro Rules",
-		ivp_forge_wake_nightmare = "Wake Allies from Bane Nightmare",
-		ivp_inv_item_badges = "HUD Inventory Item Toggle (On/Off)",
-		ivp_inv_item_badges_tip = "Click On/Off directly on inventory item slots to enable/disable in combo.",
-		ivp_hud_ability_ind = "Ability Invoke & Target Indicator",
-		ivp_hud_ability_ind_tip = "Shows current queued invoke spell and active D/F status near hero.",
-		ivp_inv_hotkey_toggle = "Alt+Click Slot to Toggle Item",
-		ivp_inv_hotkey_toggle_tip = "Allow Alt+LMB anywhere on an inventory slot to toggle combo usage.",
-		ivp_bind_combo_name = "Invoker Pro: Combo",
-		ivp_bind_cursor_name = "Invoker Pro: Cursor Combo",
-		ivp_bind_precast_name = "Invoker Pro: Prepare",
-		ivp_bind_builder_name = "Invoker Pro: Builder",
-		ivp_bind_slot_name = "Invoker Pro: Select Slot",
-		ivp_bind_self_name = "Invoker Pro: Self Cast",
-		ivp_bind_spell_name = "Invoker Pro: Prepare Spell",
-		ivp_hud_builder_title = "Invoker Pro Combo Builder",
-		ivp_hud_dyn = "Dynamic",
-		ivp_hud_slot = "Slot",
-		ivp_hud_timed = "Timed Order",
-		ivp_hud_strict = "Raw Strict",
-		ivp_hud_smart_items_on = "Smart Items: On",
-		ivp_hud_smart_items_off = "Items: Slot Only",
-		ivp_hud_clear = "Clear",
-		ivp_hud_palette = "Spells and Items (LMB to Add)",
-		ivp_hud_queue = "Combo Queue (LMB Hold & Drag / RMB Remove)",
-		ivp_hud_empty = "Empty slot, click icons below to build combo",
-		ivp_st_idle = "Ready",
-		ivp_st_invoke = "Invoking",
-		ivp_st_wait_lift = "Wait Lift",
-		ivp_st_wait_torn = "Wait Tornado",
-		ivp_hud_fow = "FoW",
-		ivp_st_cast = "Casting",
-		ivp_st_linken = "Breaking Linken",
-		ivp_st_done = "Attacking",
-		ivp_st_no_target = "No Target",
-		ivp_st_channel = "Channeling",
-		ivp_badge_on = "On",
-		ivp_badge_off = "Off",
-		ivp_sec_unit = "s",
-		ivp_group_iw_farm = "Ice Wall Farm",
-		ivp_iw_farm_enable = "Double-Camp Visualizer",
-		ivp_iw_farm_enable_tip = "Shows optimal Ice Wall frame, stand circle, and facing arrow between nearby camp pairs on Radiant and Dire.",
-		ivp_gear_iw_farm = "Farm Indicator Settings",
-		ivp_iw_farm_range = "Show Distance",
-		ivp_iw_farm_range_tip = "Only display camp spots within this distance from Invoker.",
-		ivp_iw_farm_only_alive = "Only With Visible Creeps",
-		ivp_iw_farm_only_alive_tip = "Hide spots unless alive neutral creeps are currently visible near the camps.",
-		ivp_iw_farm_color = "Indicator Color",
-		ivp_iw_farm_alpha = "Transparency",
-		ivp_gear_iw_farm_auto = "Auto-Cast Rules",
-		ivp_iw_farm_auto_invoke = "Auto-Invoke Ice Wall",
-		ivp_iw_farm_auto_invoke_tip = "Automatically invoke Ice Wall when positioned on a farm spot.",
-		ivp_iw_farm_hammer = "Cast Meteor Hammer / Starforge",
-		ivp_iw_farm_hammer_tip = "After placing the farm Ice Wall, automatically channel Meteor Hammer or Starforge onto the camp.",
-		ivp_farm_stand = "STAND",
-		ivp_farm_turn = "TURN",
-		ivp_farm_ready = "READY",
-		ivp_blink_mode = "Blink Behavior in Combo",
-		ivp_blink_mode_tip = "Choose when Blink Dagger may be used automatically during combo.",
-		ivp_blink_off = "Off (Slot Only)",
-		ivp_blink_init = "Initiate Only (> 750)",
-		ivp_blink_smart = "Smart in Combo",
-		ivp_iw_farm_key = "Auto-Farm Camp Pair Key",
-		ivp_iw_farm_key_tip = "Hold near a spot: walks into the circle, turns along the arrow, and casts a clean Ice Wall.",
-		ivp_bind_farm_name = "Invoker Pro: Ice Wall Farm",
-		ivp_farm_move = "MOVE",
-		ivp_farm_wall = "WALL",
-		ivp_farm_hammer = "HAMMER",
-		ivp_group_ss = "Auto Sun Strike",
-		ivp_group_steal = "Boss Steal",
-		ivp_group_cata = "Auto Cataclysm",
-		ivp_ss_enable = "Enable Auto Sun Strike",
-		ivp_ss_enable_tip = "Automatically invokes and casts Sun Strike on guaranteed and high-confidence targets.",
-		ivp_ss_min_mana = "Min Mana %",
-		ivp_ss_with_scepter = "Allow Single SS With Scepter",
-		ivp_ss_self_invoke = "Auto Invoke Sun Strike",
-		ivp_ss_anti_overkill = "Anti-Overkill Check",
-		ivp_ss_anti_overkill_tip = "Skip Sun Strike if nearby allies are already finishing a doomed low-HP target.",
-		ivp_ss_landing = "Landing Timings",
-		ivp_gear_ss_landing = "Landing Settings",
-		ivp_ss_land_tp = "Teleports (TP Scroll)",
-		ivp_ss_land_cyclone = "Cyclones / Astral / Aegis",
-		ivp_ss_land_lethal = "Cyclone Lethal Only",
-		ivp_ss_controlled = "Controlled & Channeling",
-		ivp_gear_ss_ctrl = "Control Rules",
-		ivp_ss_ctrl_mode = "Control Condition",
-		ivp_ss_mode_always = "Always",
-		ivp_ss_mode_lethal = "If Lethal",
-		ivp_ss_mode_near = "Near Lethal",
-		ivp_ss_hard_always = "Always Into Long Lockdowns",
-		ivp_ss_channel = "Channeled Spells",
-		ivp_ss_moving = "Lethal Moving / Standing",
-		ivp_gear_ss_moving = "Prediction Filters",
-		ivp_ss_walk_time = "Stable Run Time",
-		ivp_ss_idle_time = "Standing Still Time",
-		ivp_ss_dodge_pause = "Pause Dodger After 2 Misses",
-		ivp_ss_safety_rad = "No Auto SS Near Enemies",
-		ivp_ss_safety_rad_tip = "Pauses global Auto Sun Strike when an enemy hero is within this distance.",
-		ivp_ss_visual = "Show SS Ground Circle",
-		ivp_ss_quick_bar = "Top-Bar Portrait Sun Strike",
-		ivp_ss_quick_bar_tip = "Compact SS buttons directly under enemy top-bar portraits (LMB predicted SS, RMB toggle auto-SS block).",
-		ivp_ss_roshan = "Auto Steal Roshan",
-		ivp_ss_tormentor = "Auto Steal Tormentor",
-		ivp_cata_enable = "Enable Auto Cataclysm",
-		ivp_cata_enable_tip = "Automatically casts Cataclysm when multiple enemies are locked down or lifted in Tornado.",
-		ivp_cata_min_mana = "Min Mana %",
-		ivp_cata_mode = "Cataclysm Condition",
-		ivp_cata_min_heroes = "Min Controlled Heroes",
-		ivp_cata_self_invoke = "Auto Invoke Cataclysm",
-		ivp_cata_tornado = "Sync With Tornado",
-		ivp_cata_refresher = "Use Refresher After Cataclysm",
+		ivp_target_style = "Стиль",
+		ivp_target_locked = "Фиксированная",
+		ivp_target_free = "Ближе к курсору",
+		ivp_target_radius = "Радиус поиска",
+		ivp_target_indicator = "Индикатор цели",
+		ivp_target_works_on = "Работает на",
+		ivp_target_works_on_tip = "Дополнительные цели для комбо (иллюзии, клоны, медведь).",
+		ivp_target_unsafe = "Небезопасный выбор",
+		ivp_target_unsafe_tip = "Брать ближайшего к герою врага даже далеко от курсора.",
+		ivp_no_target_mode = "Если нет цели",
+		ivp_no_target_move = "Переместиться к курсору",
+		ivp_no_target_idle = "Не двигаться",
+		ivp_hitrun = "Включено",
+		ivp_hitrun_tip = "Смещаться между тычками при удержании комбо по цели.",
+		ivp_attack_in_combo = "Атака в комбо",
+		ivp_move_style = "Стиль движения",
+		ivp_move_enemy = "К цели",
+		ivp_move_cursor = "К курсору",
+		ivp_move_none = "Не передвигаться",
+		ivp_keep_distance = "Сохранять дистанцию %",
+		ivp_kiting = "Кайтинг",
+		ivp_kiting_tip = "Отходить на дистанцию атаки между тычками, если враг подошел вплотную.",
+		ivp_unit_control = "Юниты в комбо",
+		ivp_unit_control_tip = "Управлять Форжами и иллюзиями во время комбо.",
+		ivp_unit_types = "Типы юнитов",
+		ivp_unit_attack = "Атаковать цель комбо",
+		ivp_unit_bodyblock = "Блок врагов в комбо",
+		ivp_unit_utility = "Микро-помощь Форжей",
+		ivp_unit_utility_tip = "Сбитие сна Бейна и развод Форжей по сторонам вокруг цели.",
+		ivp_gear_unit_util = "Функции Форжей",
+		ivp_forge_wake_nightmare = "Будить союзников от сна Бейна",
+		ivp_inv_item_badges = "Индикатор предметов (Вкл/Выкл в инвентаре)",
+		ivp_inv_item_badges_tip = "Кликабельные кнопки Вкл/Выкл прямо на слотах предметов справа снизу.",
+		ivp_hud_ability_ind = "Индикатор способностей у героя",
+		ivp_hud_ability_ind_tip = "Показывает статус инвока и текущих слотов D/F.",
+		ivp_inv_hotkey_toggle = "Переключение слота через Alt+Клик",
+		ivp_inv_hotkey_toggle_tip = "Разрешить переключать Вкл/Выкл по Alt+ЛКМ на любом месте слота.",
+		ivp_bind_combo_name = "Invoker Pro: Комбо",
+		ivp_bind_cursor_name = "Invoker Pro: По курсору",
+		ivp_bind_precast_name = "Invoker Pro: Предвар. каст",
+		ivp_bind_builder_name = "Invoker Pro: Билдер",
+		ivp_bind_slot_name = "Invoker Pro: Выбор слота",
+		ivp_bind_self_name = "Invoker Pro: На себя",
+		ivp_bind_spell_name = "Invoker Pro: Набрать спелл",
+		ivp_hud_builder_title = "Конструктор комбо Invoker Pro",
+		ivp_hud_dyn = "Динамик",
+		ivp_hud_slot = "Слот",
+		ivp_hud_timed = "Тайминг ветров",
+		ivp_hud_strict = "Строгий (без пауз)",
+		ivp_hud_smart_items_on = "Умные предметы: Вкл",
+		ivp_hud_smart_items_off = "Предметы: Только слот",
+		ivp_hud_clear = "Очистить",
+		ivp_hud_palette = "Способности и предметы (ЛКМ добавить)",
+		ivp_hud_queue = "Очередь комбо (ЛКМ зажать и тащить / ПКМ убрать)",
+		ivp_hud_empty = "Слот пустой, нажмите на иконки ниже для сборки",
+		ivp_st_idle = "Готов",
+		ivp_st_invoke = "Инвок",
+		ivp_st_wait_lift = "Ждем ветра",
+		ivp_st_wait_torn = "Полет ветров",
+		ivp_hud_fow = "Туман",
+		ivp_st_cast = "Каст",
+		ivp_st_linken = "Сбитие Линки",
+		ivp_st_done = "Бьем с руки",
+		ivp_st_no_target = "Нет цели",
+		ivp_st_channel = "Ченнелинг",
+		ivp_badge_on = "Вкл",
+		ivp_badge_off = "Выкл",
+		ivp_sec_unit = "с",
+		ivp_group_iw_farm = "Фарм через Ice Wall",
+		ivp_iw_farm_enable = "Визуализация двойных кемпов",
+		ivp_iw_farm_enable_tip = "Показывает рамку Ice Wall, круг позиции и стрелку разворота между парами кемпов на Radiant и Dire.",
+		ivp_gear_iw_farm = "Настройки индикатора фарма",
+		ivp_iw_farm_range = "Дистанция показа",
+		ivp_iw_farm_range_tip = "Показывать точки фарма только в пределах этой дистанции от героя.",
+		ivp_iw_farm_only_alive = "Только с видимыми крипами",
+		ivp_iw_farm_only_alive_tip = "Скрывать точки, если рядом с кемпами сейчас нет видимых живых нейтралов.",
+		ivp_iw_farm_color = "Цвет индикатора",
+		ivp_iw_farm_alpha = "Прозрачность",
+		ivp_gear_iw_farm_auto = "Правила авто-каста",
+		ivp_iw_farm_auto_invoke = "Авто-инвок Ice Wall",
+		ivp_iw_farm_auto_invoke_tip = "Автоматически набирает Ice Wall, когда вы встаете на точку фарма.",
+		ivp_iw_farm_hammer = "Кастовать Meteor Hammer / Starforge",
+		ivp_iw_farm_hammer_tip = "После постановки фарм-стенки автоматически кастовать Meteor Hammer или Starforge в кемп.",
+		ivp_farm_stand = "ВСТАТЬ",
+		ivp_farm_turn = "ПОВЕРНИСЬ",
+		ivp_farm_ready = "ГОТОВО",
+		ivp_blink_mode = "Режим Blink в комбо",
+		ivp_blink_mode_tip = "Когда можно автоматически нажимать Blink Dagger в комбо.",
+		ivp_blink_off = "Выкл (только в слоте)",
+		ivp_blink_init = "Только инициация (> 750)",
+		ivp_blink_smart = "Умный в комбо",
+		ivp_iw_farm_key = "Кнопка авто-фарма кемпов",
+		ivp_iw_farm_key_tip = "Удерживайте рядом с точкой: сам подойдет в круг, развернется по стрелке и поставит идеальный Ice Wall.",
+		ivp_bind_farm_name = "Invoker Pro: Фарм через Ice Wall",
+		ivp_farm_move = "ПОЗИЦИЯ",
+		ivp_farm_wall = "СТЕНКА",
+		ivp_farm_hammer = "ХАММЕР",
+		ivp_group_ss = "Авто Sun Strike",
+		ivp_group_steal = "Стил боссов",
+		ivp_group_cata = "Авто Cataclysm",
+		ivp_ss_enable = "Включить авто Sun Strike",
+		ivp_ss_enable_tip = "Автоматически инвокает и кастует Sun Strike по надежным целям.",
+		ivp_ss_min_mana = "Минимум маны %",
+		ivp_ss_with_scepter = "Обычный SS при Скипетре",
+		ivp_ss_self_invoke = "Авто-инвок Sun Strike",
+		ivp_ss_anti_overkill = "Защита от оверкилла",
+		ivp_ss_anti_overkill_tip = "Не тратит Sun Strike, если союзники рядом уже гарантированно добивают цель.",
+		ivp_ss_landing = "SS при приземлении",
+		ivp_gear_ss_landing = "Настройки приземления",
+		ivp_ss_land_tp = "Телепорты (TP)",
+		ivp_ss_land_cyclone = "Ветра / Еул / Астрал / Аегис",
+		ivp_ss_land_lethal = "Ветра только под летальный урон",
+		ivp_ss_controlled = "Цели в контроле и ченнелинге",
+		ivp_gear_ss_ctrl = "Правила по контролю",
+		ivp_ss_ctrl_mode = "Условие по контролю",
+		ivp_ss_mode_always = "Всегда",
+		ivp_ss_mode_lethal = "При летальном уроне",
+		ivp_ss_mode_near = "Близко к летальному",
+		ivp_ss_hard_always = "Всегда в долгий контроль",
+		ivp_ss_channel = "Прерываемые касты",
+		ivp_ss_moving = "Бегущие и стоячие цели",
+		ivp_gear_ss_moving = "Фильтры предикта",
+		ivp_ss_walk_time = "Время стабильного бега",
+		ivp_ss_idle_time = "Время стояния на месте",
+		ivp_ss_dodge_pause = "Пауза уклоняющегося после 2 промахов",
+		ivp_ss_safety_rad = "Запрет авто SS рядом с врагом",
+		ivp_ss_safety_rad_tip = "Отключает глобальный авто Sun Strike, если рядом есть вражеский герой.",
+		ivp_ss_visual = "Круг Sun Strike на земле",
+		ivp_ss_quick_bar = "Sun Strike под портретами (Top-Bar)",
+		ivp_ss_quick_bar_tip = "Аккуратные кнопки под верхними портретами врагов (ЛКМ быстрый СС с предиктом, ПКМ блок авто-СС).",
+		ivp_ss_roshan = "Стил Рошана",
+		ivp_ss_tormentor = "Стил Торментора",
+		ivp_cata_enable = "Включить авто Cataclysm",
+		ivp_cata_enable_tip = "Автоматически применяет Cataclysm, когда враги в контроле или подняты в ветрах.",
+		ivp_cata_min_mana = "Минимум маны %",
+		ivp_cata_mode = "Условие Cataclysm",
+		ivp_cata_min_heroes = "Минимум врагов",
+		ivp_cata_self_invoke = "Авто-инвок Cataclysm",
+		ivp_cata_tornado = "Синхронизация с Tornado",
+		ivp_cata_refresher = "Refresher после Cataclysm",
 		ivp_act_cold_snap = "Cold Snap",
 		ivp_act_ghost_walk = "Ghost Walk",
 		ivp_act_ice_wall = "Ice Wall",
@@ -1080,74 +1102,74 @@ local localization = qLocalization.new({
 		ivp_act_forge_spirit = "Forge Spirit",
 		ivp_act_chaos_meteor = "Chaos Meteor",
 		ivp_act_deafening_blast = "Deafening Blast",
-		ivp_act_hex = "Hex",
-		ivp_act_bloodthorn = "Bloodthorn",
-		ivp_act_orchid = "Orchid",
-		ivp_act_nullifier = "Nullifier",
-		ivp_act_ethereal = "Ethereal Blade",
-		ivp_act_dagon = "Dagon",
-		ivp_act_shiva = "Shiva's Guard",
-		ivp_act_veil = "Veil of Discord",
-		ivp_act_gleipnir = "Gleipnir",
-		ivp_act_atos = "Rod of Atos",
-		ivp_act_eul = "Eul's Scepter",
-		ivp_act_wind_waker = "Wind Waker",
-		ivp_act_vessel = "Spirit Vessel",
-		ivp_act_urn = "Urn of Shadows",
-		ivp_act_essence_distiller = "Essence Distiller",
-		ivp_act_meteor_hammer = "Meteor Hammer",
-		ivp_act_starforge = "Starforge",
-		ivp_act_crellas_crozier = "Crella's Crozier",
-		ivp_act_skypiercer = "Skypiercer",
-		ivp_act_caduceus = "Caduceus",
-		ivp_act_abyssal = "Abyssal Blade",
-		ivp_act_diffusal = "Diffusal Blade",
-		ivp_act_disperser = "Disperser",
-		ivp_act_halberd = "Heaven's Halberd",
-		ivp_act_harpoon = "Harpoon",
-		ivp_act_force_staff = "Force Staff",
-		ivp_act_hurricane_pike = "Hurricane Pike",
-		ivp_act_refresher = "Refresher Orb",
-		ivp_act_bkb = "BKB",
-		ivp_act_lotus = "Lotus Orb",
-		ivp_act_glimmer = "Glimmer Cape",
-		ivp_act_ghost = "Ghost Scepter",
-		ivp_act_bloodstone = "Bloodstone",
-		ivp_act_blade_mail = "Blade Mail",
-		ivp_act_manta = "Manta Style",
-		ivp_act_pipe = "Pipe",
-		ivp_act_crimson = "Crimson Guard",
-		ivp_act_solar = "Solar Crest",
-		ivp_act_mjollnir = "Mjollnir",
-		ivp_act_blink = "Blink Dagger",
-		ivp_auto_dispel = "Auto-Dispel Tornado",
-		ivp_auto_dispel_tip = "Automatically purge dangerous buffs and power runes from nearby enemies with Tornado.",
-		ivp_gear_dispel = "Dispel Rules",
-		ivp_dispel_invoke = "Auto-Invoke Tornado",
-		ivp_dispel_range = "Max Range",
-		ivp_auto_alacrity = "Smart Auto-Alacrity",
-		ivp_auto_alacrity_tip = "Automatically cast Alacrity on attacking allies or Invoker when fighting.",
-		ivp_gear_alacrity = "Alacrity Rules",
-		ivp_alacrity_ally = "Buff Attacking Carry Ally",
-		ivp_alacrity_invoke = "Auto-Invoke Alacrity",
-		ivp_alacrity_mana = "Min Mana %",
-		ivp_ghost_purge_save = "Auto-Purge Dust / Silence Before Ghost",
-		ivp_ghost_purge_save_tip = "Automatically use ready Disperser, Manta, or Lotus to dispel Dust, Silence, or Root right before Ghost Walk.",
-		ivp_neutrals_enable = "Use Neutral Items",
-		ivp_neutrals_enable_tip = "Allow Invoker Pro to automatically cast active neutral items in combo and for saves.",
-		ivp_gear_neutrals = "Neutral Item Rules",
-		ivp_neutral_save_hp = "Save Neutral Below HP",
-		ivp_neutral_save_hp_tip = "HP threshold to trigger defensive neutral items and Psychic Headband push.",
-		ivp_fallen_sky_control_only = "Fallen Sky Only on Control",
-		ivp_fallen_sky_control_only_tip = "Only cast Fallen Sky onto enemies in Tornado, stun, hex, root, or Ice Wall.",
-		ivp_neutral_off = "Offensive Neutrals",
-		ivp_neutral_off_tip = "Active neutral items used offensively in combos (drag to reorder priority).",
-		ivp_neutral_def = "Defensive & Save Neutrals",
-		ivp_neutral_def_tip = "Active neutral items used to survive, heal, or push away diving enemies.",
+		ivp_act_hex = "Хекс",
+		ivp_act_bloodthorn = "Бладторн",
+		ivp_act_orchid = "Орчид",
+		ivp_act_nullifier = "Нулифаер",
+		ivp_act_ethereal = "Езериал",
+		ivp_act_dagon = "Дагон",
+		ivp_act_shiva = "Шива",
+		ivp_act_veil = "Вейл",
+		ivp_act_gleipnir = "Глейпнир",
+		ivp_act_atos = "Атос",
+		ivp_act_eul = "Еул",
+		ivp_act_wind_waker = "Винд Вейкер",
+		ivp_act_vessel = "Вессел",
+		ivp_act_urn = "Урна",
+		ivp_act_essence_distiller = "Дистиллятор",
+		ivp_act_meteor_hammer = "Метеор Хаммер",
+		ivp_act_starforge = "Старфордж",
+		ivp_act_crellas_crozier = "Посох Креллы",
+		ivp_act_skypiercer = "Скайпирсер",
+		ivp_act_caduceus = "Кадуцей",
+		ivp_act_abyssal = "Абиссал",
+		ivp_act_diffusal = "Диффуза",
+		ivp_act_disperser = "Дисперсер",
+		ivp_act_halberd = "Хальберда",
+		ivp_act_harpoon = "Гарпун",
+		ivp_act_force_staff = "Форс Стафф",
+		ivp_act_hurricane_pike = "Пика",
+		ivp_act_refresher = "Рефрешер",
+		ivp_act_bkb = "БКБ",
+		ivp_act_lotus = "Лотус",
+		ivp_act_glimmer = "Глиммер",
+		ivp_act_ghost = "Гост",
+		ivp_act_bloodstone = "Бладстоун",
+		ivp_act_blade_mail = "БМ",
+		ivp_act_manta = "Манта",
+		ivp_act_pipe = "Пайп",
+		ivp_act_crimson = "Кримсон",
+		ivp_act_solar = "Солар",
+		ivp_act_mjollnir = "Мьельнир",
+		ivp_act_blink = "Блинк",
+		ivp_auto_dispel = "Авто-развеивание Tornado",
+		ivp_auto_dispel_tip = "Автоматически снимает опасные баффы (Aeon Disk, Windrun, Ghost, ДД/Хаста) с врагов через Tornado.",
+		ivp_gear_dispel = "Правила развеивания",
+		ivp_dispel_invoke = "Авто-инвок Tornado",
+		ivp_dispel_range = "Макс дистанция",
+		ivp_auto_alacrity = "Умный авто-Alacrity",
+		ivp_auto_alacrity_tip = "Автоматически баффает бьющего союзного кора или Инвокера в бою.",
+		ivp_gear_alacrity = "Настройки Alacrity",
+		ivp_alacrity_ally = "Баффать бьющего союзника",
+		ivp_alacrity_invoke = "Авто-инвок Alacrity",
+		ivp_alacrity_mana = "Минимум маны %",
+		ivp_ghost_purge_save = "Снять Dust / Сайленс перед Ghost Walk",
+		ivp_ghost_purge_save_tip = "Автоматически жмет готовый Disperser, Manta или Lotus для снятия Dust, сайленса или рута прямо перед Ghost Walk.",
+		ivp_neutrals_enable = "Нейтральные предметы",
+		ivp_neutrals_enable_tip = "Разрешить скрипту автоматически использовать активные нейтральные предметы в комбо и для сейва.",
+		ivp_gear_neutrals = "Правила нейтралок",
+		ivp_neutral_save_hp = "Сейв-нейтралки ниже ХП",
+		ivp_neutral_save_hp_tip = "Порог здоровья для защитных нейтралок и отталкивания Psychic Headband.",
+		ivp_fallen_sky_control_only = "Fallen Sky только под контроль",
+		ivp_fallen_sky_control_only_tip = "Применять Fallen Sky только под ветра, стан, хекс, рут или стенку.",
+		ivp_neutral_off = "Атакующие нейтралки",
+		ivp_neutral_off_tip = "Активные нейтральные предметы для урона и контроля в комбо (перетаскивайте для приоритета).",
+		ivp_neutral_def = "Сейв и защитные нейтралки",
+		ivp_neutral_def_tip = "Активные нейтралки для выживания, регена, маны и отталкивания врагов.",
 		ivp_act_fallen_sky = "Fallen Sky",
 		ivp_act_jidi_pollen_bag = "Jidi Pollen Bag",
 		ivp_act_crippling_crossbow = "Crippling Crossbow",
-		ivp_act_brick = "Brick",
+		ivp_act_brick = "Кирпич",
 		ivp_act_heavy_blade = "Heavy Blade",
 		ivp_act_demonicon = "Book of the Dead",
 		ivp_act_riftshadow_prism = "Riftshadow Prism",
@@ -1161,17 +1183,30 @@ local localization = qLocalization.new({
 		ivp_act_polliwog_charm = "Polliwog Charm",
 		ivp_act_mana_draught = "Mana Draught",
 		ivp_act_flicker = "Flicker",
-		ivp_combo_end_ghost = "Ghost Walk After Combo",
-		ivp_combo_end_ghost_tip = "Automatically enter Ghost Walk after finishing or releasing a combo.",
-		ivp_gear_ceg = "End-Combo Ghost Walk Rules",
-		ivp_ceg_off = "Off",
-		ivp_ceg_done = "After Combo Finishes",
-		ivp_ceg_lowhp = "On Low HP After Combo",
-		ivp_ceg_always = "Always After Cast / Release",
-		ivp_combo_end_ghost_hp = "Trigger Below HP",
-		ivp_combo_end_ghost_wex = "Switch Triple Wex After",
-		ivp_forge_spread = "Spread Forged Spirits Apart",
-		ivp_forge_spread_tip = "Positions multiple Forged Spirits at different angles so AoE/cleave cannot kill both easily.",
+		ivp_combo_end_ghost = "Ghost Walk в конце комбо",
+		ivp_combo_end_ghost_tip = "Автоматически уходить в Ghost Walk после завершения или отпускания комбо.",
+		ivp_gear_ceg = "Условия Ghost Walk после комбо",
+		ivp_ceg_off = "Выкл",
+		ivp_ceg_done = "После завершения комбо",
+		ivp_ceg_lowhp = "При лоу ХП после комбо",
+		ivp_ceg_always = "Всегда после прокаста",
+		ivp_combo_end_ghost_hp = "Срабатывать ниже ХП",
+		ivp_combo_end_ghost_wex = "Включать три Wex после инвиза",
+		ivp_forge_spread = "Разводить Форжей по сторонам",
+		ivp_forge_spread_tip = "Расставляет Форжей под разными углами вокруг цели, чтобы их было сложнее убить одним AoE.",
+		ivp_ss_in_invis = "Кастовать в инвизе",
+		ivp_ss_in_invis_tip = "Разрешает авто Sun Strike и Cataclysm кастоваться даже в невидимости (сбивает инвиз).",
+		ivp_ss_cam_move = "Перенос камеры",
+		ivp_ss_cam_move_tip = "Переносит камеру к точке Auto Sun Strike за пределами экрана перед кастом.",
+		ivp_gear_ss_cam = "Настройки камеры",
+		ivp_ss_cam_only = "SS только в пределах камеры",
+		ivp_ss_cam_only_tip = "Кастовать авто SS только если цель в области камеры; с переносом сначала сдвигает камеру.",
+		ivp_ss_cam_return = "Вернуть камеру после SS",
+		ivp_ss_cam_return_tip = "Возвращает камеру обратно после приземления Sun Strike; ручной сдвиг камеры отменяет возврат.",
+		ivp_ss_cam_return_delay = "Задержка возврата",
+		ivp_ss_cam_return_delay_tip = "Сколько секунд после приземления Sun Strike ждать перед возвратом камеры.",
+		ivp_ss_cam_cd = "КД переноса камеры",
+		ivp_ss_cam_cd_tip = "Минимальная пауза в секундах между автопереносами камеры за экран.",
 	},
 })
 
@@ -1682,7 +1717,7 @@ do
 	local tab = UI.Create("Heroes", "Hero List", "Invoker Pro")
 	tab:Image("panorama/images/heroes/icons/npc_dota_hero_invoker_png.vtex_c")
 
-	local p_main = tab:Create("Main Settings")
+	local p_main = tab:Create(L("ivp_tab_main"))
 	local g_hero = p_main:Create("ivp_group_hero", Enum.GroupSide.Left)
 	local g_items = p_main:Create("ivp_group_items", Enum.GroupSide.Right)
 	local g_orbs = p_main:Create("ivp_group_orbs", Enum.GroupSide.Right)
@@ -1762,7 +1797,7 @@ do
 	ui.blink_mode = g_cond:Combo("ivp_blink_mode", { "ivp_blink_off", "ivp_blink_init", "ivp_blink_smart" }, 0)
 	ui.blink_mode:Icon("\u{f0e7}")
 	ui.blink_mode:ToolTip("ivp_blink_mode_tip")
-	ui.blink_safe_dist = g_cond:Slider("ivp_blink_safe_dist", 40, 550, 120, "%d")
+	ui.blink_safe_dist = g_cond:Slider("ivp_blink_safe_dist", 0, 350, 115, "%d")
 	ui.blink_safe_dist:Icon("\u{f337}")
 	ui.blink_safe_dist:ToolTip("ivp_blink_safe_dist_tip")
 
@@ -1857,7 +1892,7 @@ do
 	ui.orb_allowed:Icon("\u{f192}")
 	ui.orb_allowed:ToolTip("ivp_orb_allowed_tip")
 
-	local p_panels = tab:Create("Panel Settings")
+	local p_panels = tab:Create(L("ivp_tab_panels"))
 	local g_cd = p_panels:Create("ivp_group_cd_panel", Enum.GroupSide.Left)
 	local g_bld = p_panels:Create("ivp_group_builder", Enum.GroupSide.Right)
 	local g_cbar = p_panels:Create("ivp_group_combo_bar", Enum.GroupSide.Right)
@@ -1897,7 +1932,7 @@ do
 	ui.combo_bar_status = g_cbar:Switch("ivp_combo_bar_status", true, "\u{f05a}")
 	ui.combo_bar_preview = g_cbar:Switch("ivp_combo_bar_preview", true, "\u{f03e}")
 
-	local p_auto = tab:Create("Auto-use")
+	local p_auto = tab:Create(L("ivp_tab_auto"))
 	local g_ss = p_auto:Create("ivp_group_ss", Enum.GroupSide.Left)
 	local g_steal = p_auto:Create("ivp_group_steal", Enum.GroupSide.Left)
 	local g_int = p_auto:Create("ivp_group_interrupt", Enum.GroupSide.Left)
@@ -1937,6 +1972,21 @@ do
 	ui.ss_safety_rad = g_ss:Slider("ivp_ss_safety_rad", 0, 1500, 550, "%d")
 	ui.ss_safety_rad:Icon("\u{f05b}")
 	ui.ss_safety_rad:ToolTip("ivp_ss_safety_rad_tip")
+	ui.ss_in_invis = g_ss:Switch("ivp_ss_in_invis", false, "\u{f06e}")
+	ui.ss_in_invis:ToolTip("ivp_ss_in_invis_tip")
+	ui.ss_cam_move = g_ss:Switch("ivp_ss_cam_move", false, "\u{f03d}")
+	ui.ss_cam_move:ToolTip("ivp_ss_cam_move_tip")
+	local g_sscam = ui.ss_cam_move:Gear("ivp_gear_ss_cam")
+	ui.ss_cam_only = g_sscam:Switch("ivp_ss_cam_only", false, "\u{f06e}")
+	ui.ss_cam_only:ToolTip("ivp_ss_cam_only_tip")
+	ui.ss_cam_return = g_sscam:Switch("ivp_ss_cam_return", true, "\u{f0e2}")
+	ui.ss_cam_return:ToolTip("ivp_ss_cam_return_tip")
+	ui.ss_cam_return_delay = g_sscam:Slider("ivp_ss_cam_return_delay", 1.0, 5.0, 2.5, "%.1f s")
+	ui.ss_cam_return_delay:Icon("\u{f017}")
+	ui.ss_cam_return_delay:ToolTip("ivp_ss_cam_return_delay_tip")
+	ui.ss_cam_cd = g_sscam:Slider("ivp_ss_cam_cd", 0.5, 10.0, 3.0, "%.1f s")
+	ui.ss_cam_cd:Icon("\u{f017}")
+	ui.ss_cam_cd:ToolTip("ivp_ss_cam_cd_tip")
 	ui.ss_visual = g_ss:Switch("ivp_ss_visual", true, "\u{f06e}")
 	ui.ss_quick_bar = g_ss:Switch("ivp_ss_quick_bar", true, "\u{f0c0}")
 	ui.ss_quick_bar:ToolTip("ivp_ss_quick_bar_tip")
@@ -2008,7 +2058,7 @@ do
 	ui.alacrity_mana = g_alac:Slider("ivp_alacrity_mana", 10, 80, 35, "%d%%")
 	ui.alacrity_mana:Icon("\u{f295}")
 
-	local p_binds = tab:Create("Binds")
+	local p_binds = tab:Create(L("ivp_tab_binds"))
 	local g_sbinds = p_binds:Create("ivp_group_slot_binds", Enum.GroupSide.Left)
 	local g_self = p_binds:Create("ivp_group_self_binds", Enum.GroupSide.Right)
 	local g_sbind = p_binds:Create("ivp_group_spell_binds", Enum.GroupSide.Right)
@@ -2049,7 +2099,7 @@ do
 		ui.spell_binds[id] = sb
 	end
 
-	local p_ind = tab:Create("Individual")
+	local p_ind = tab:Create(L("ivp_tab_individual"))
 	local g_tgt = p_ind:Create("ivp_group_target", Enum.GroupSide.Left)
 	local g_hr = p_ind:Create("ivp_group_hitrun", Enum.GroupSide.Right)
 	local g_unt = p_ind:Create("ivp_group_units", Enum.GroupSide.Left)
@@ -2204,6 +2254,12 @@ local state = {
 	ss_last_cast_at = 0,
 	ss_priority_until = 0,
 	boss_dps = {},
+	blink_migrated = false,
+	binds_hero_sig = nil,
+	tornado_missed = nil,
+	ss_cam_last_at = -99,
+	ss_cam_session = nil,
+	ss_cam_pending_cast = nil,
 	status_key = "ivp_st_idle",
 	status_detail = "",
 }
@@ -2303,6 +2359,12 @@ local function refresh_disabled()
 	ui.ss_idle_time:Disabled(not ss_on or not ui.ss_moving:Get())
 	ui.ss_dodge_pause:Disabled(not ss_on or not ui.ss_moving:Get())
 	ui.ss_safety_rad:Disabled(not ss_on)
+	ui.ss_in_invis:Disabled(not ss_on)
+	ui.ss_cam_move:Disabled(not ss_on)
+	ui.ss_cam_only:Disabled(not ss_on)
+	ui.ss_cam_return:Disabled(not ss_on or not ui.ss_cam_move:Get())
+	ui.ss_cam_return_delay:Disabled(not ss_on or not ui.ss_cam_move:Get() or not ui.ss_cam_return:Get())
+	ui.ss_cam_cd:Disabled(not ss_on or not ui.ss_cam_move:Get())
 	ui.ss_visual:Disabled(not on)
 	ui.ss_quick_bar:Disabled(not on)
 	ui.ss_roshan:Disabled(not on)
@@ -2404,6 +2466,8 @@ ui.ss_land_cyclone:SetCallback(refresh_disabled)
 ui.ss_land_tp:SetCallback(refresh_disabled)
 ui.ss_controlled:SetCallback(refresh_disabled)
 ui.ss_moving:SetCallback(refresh_disabled)
+ui.ss_cam_move:SetCallback(refresh_disabled)
+ui.ss_cam_return:SetCallback(refresh_disabled)
 ui.cata_enable:SetCallback(refresh_disabled)
 ui.auto_interrupt:SetCallback(refresh_disabled)
 ui.auto_ghost_hp:SetCallback(refresh_disabled)
@@ -2520,6 +2584,9 @@ function H.pack_slots()
 		local sl = state.slots[i] or { timed = true, smart_items = true, actions = {} }
 		parts[#parts + 1] = tostring(i) .. ":" .. (sl.timed ~= false and "1" or "0") .. ":" .. (sl.smart_items ~= false and "1" or "0") .. ":" .. table.concat(sl.actions or {}, ",")
 	end
+	if state.blink_migrated then
+		parts[#parts + 1] = "BMIG=1"
+	end
 	return table.concat(parts, "|")
 end
 
@@ -2528,23 +2595,27 @@ function H.unpack_slots(raw)
 	local out = {}
 	local count = 0
 	for seg in raw:gmatch("[^|]+") do
-		local s_str, t_str, si_str, acts_str = seg:match("^(%d+):([01]):([01]):(.*)$")
-		local idx = s_str and tonumber(s_str) or nil
-		if idx and idx >= 1 and idx <= K.MAX_SLOTS then
-			local acts = {}
-			if acts_str and acts_str ~= "" then
-				for tok in acts_str:gmatch("[^,]+") do
-					if K.SPELLS[tok] or K.ITEMS[tok] then
-						acts[#acts + 1] = tok
+		if seg == "BMIG=1" then
+			state.blink_migrated = true
+		else
+			local s_str, t_str, si_str, acts_str = seg:match("^(%d+):([01]):([01]):(.*)$")
+			local idx = s_str and tonumber(s_str) or nil
+			if idx and idx >= 1 and idx <= K.MAX_SLOTS then
+				local acts = {}
+				if acts_str and acts_str ~= "" then
+					for tok in acts_str:gmatch("[^,]+") do
+						if K.SPELLS[tok] or K.ITEMS[tok] then
+							acts[#acts + 1] = tok
+						end
 					end
 				end
+				out[idx] = {
+					timed = t_str == "1",
+					smart_items = si_str == "1",
+					actions = H.sanitize_slot_actions(acts),
+				}
+				count = count + 1
 			end
-			out[idx] = {
-				timed = t_str == "1",
-				smart_items = si_str == "1",
-				actions = H.sanitize_slot_actions(acts),
-			}
-			count = count + 1
 		end
 	end
 	return out, count
@@ -2559,6 +2630,7 @@ function H.write_store_file(packed)
 		"custom=" .. (state.slots_customized and "1" or "0"),
 		"active=" .. tostring(state.active_slot or 0),
 		"builder=" .. tostring(state.builder_slot or 1),
+		"bmig=" .. (state.blink_migrated and "1" or "0"),
 	}
 	if state.cd_pos and state.cd_pos.x and state.cd_pos.y then
 		out[#out + 1] = "cd=" .. tostring(math.floor(state.cd_pos.x)) .. "," .. tostring(math.floor(state.cd_pos.y))
@@ -2595,6 +2667,8 @@ function H.read_store_file()
 				res.active = tonumber(v)
 			elseif k == "builder" then
 				res.builder = tonumber(v)
+			elseif k == "bmig" then
+				res.bmig = (v == "1")
 			elseif k == "cd" or k == "bar" or k == "bpos" then
 				local sx, sy = v:match("^([^,]+),([^,]+)$")
 				local nx, ny = tonumber(sx), tonumber(sy)
@@ -2629,6 +2703,7 @@ function H.save_store()
 		db[K.DB_KEY] = {
 			slots_ver = K.SLOTS_VER,
 			customized = state.slots_customized == true,
+			blink_migrated = state.blink_migrated == true,
 			active_slot = state.active_slot,
 			builder_slot = state.builder_slot,
 			slots = raw_slots,
@@ -2642,6 +2717,7 @@ function H.save_store()
 		Config.WriteString("invoker_pro", "slots_pack", packed)
 		Config.WriteInt("invoker_pro", "slots_ver", K.SLOTS_VER)
 		Config.WriteInt("invoker_pro", "slots_custom", state.slots_customized and 1 or 0)
+		Config.WriteInt("invoker_pro", "blink_mig", state.blink_migrated and 1 or 0)
 		if Config.WriteInt then
 			if state.cd_pos and state.cd_pos.x and state.cd_pos.y then
 				Config.WriteInt("invoker_pro", "cd_x", math.floor(state.cd_pos.x))
@@ -2774,6 +2850,7 @@ function H.load_store()
 			state.builder_pos = { x = t.builder_pos.x, y = t.builder_pos.y }
 		end
 		state.slots_customized = t.customized == true
+		if t.blink_migrated == true then state.blink_migrated = true end
 	end
 	if fdata then
 		if type(fdata.active) == "number" then
@@ -2788,8 +2865,12 @@ function H.load_store()
 		if fdata.custom ~= nil then
 			state.slots_customized = fdata.custom == true
 		end
+		if fdata.bmig == true then state.blink_migrated = true end
 	end
 	if Config and Config.ReadInt then
+		if Config.ReadInt("invoker_pro", "blink_mig", 0) == 1 then
+			state.blink_migrated = true
+		end
 		if not state.cd_pos then
 			local cx = Config.ReadInt("invoker_pro", "cd_x", -1)
 			local cy = Config.ReadInt("invoker_pro", "cd_y", -1)
@@ -2806,9 +2887,16 @@ function H.load_store()
 			if px >= 0 and py >= 0 then state.builder_pos = { x = px, y = py } end
 		end
 	end
+	local need_save = false
 	if not fdata and type(t) == "table" then
 		local ver = tonumber(t.slots_ver) or 1
 		if ver < K.SLOTS_VER and t.customized ~= true then
+			if not state.blink_migrated then
+				if ui.blink_safe_dist:Get() >= 280 then
+					ui.blink_safe_dist:Set(115)
+				end
+				state.blink_migrated = true
+			end
 			H.save_store()
 			return
 		end
@@ -2897,10 +2985,17 @@ function H.load_store()
 			non_empty = non_empty + 1
 		end
 	end
+	if not state.blink_migrated then
+		if ui.blink_safe_dist:Get() >= 280 then
+			ui.blink_safe_dist:Set(115)
+		end
+		state.blink_migrated = true
+		need_save = true
+	end
 	if non_empty == 0 and not state.slots_customized then
 		H.reset_default_slots()
 		H.save_store()
-	elseif loaded_from_legacy then
+	elseif loaded_from_legacy or need_save then
 		H.save_store()
 	end
 end
@@ -3107,6 +3202,7 @@ end
 function H.is_hud_item_enabled(id, kind)
 	local def = K.ITEMS[id]
 	if not def then return false end
+	if kind == "off" and id == "hex" and ui.items:Get("Hex") == false then return false end
 	if kind == "blink" or id == "blink" then
 		return ui.items_enable:Get() and ui.blink_mode:Get() > 0
 	elseif kind == "neu_off" then
@@ -3179,6 +3275,16 @@ function H.dyn_spell_allowed(id)
 	return true
 end
 
+function H.resolve_slot_spell(me, id)
+	if id == "cataclysm" and not H.has_scepter(me) then
+		local def = K.SPELLS.sun_strike
+		if def and NPC.GetAbility(me, def.ability) then
+			return "sun_strike", def
+		end
+		return nil, nil
+	end
+	return id, K.SPELLS[id] or K.ITEMS[id]
+end
 function H.get_action_entity(me, id, allow_pair)
 	if K.SPELLS[id] then
 		local def = K.SPELLS[id]
@@ -3383,6 +3489,8 @@ function H.queue_invoke(me, spell_id, prefer_primary, on_done, is_auto_ss)
 		prefer_primary = want_d,
 		invoked_sent = false,
 		invoked_at = 0,
+		started_at = now,
+		hard_deadline = now + 1.15,
 		next_at = now,
 		deadline = nil,
 		on_done = on_done,
@@ -3395,6 +3503,14 @@ end
 function H.tick_invoke(me, now)
 	local q = state.invoke_q
 	if not q then return false end
+	if now >= (q.hard_deadline or (now + 1)) or now < (q.started_at or now) - 0.1 then
+		state.invoke_q = nil
+		return false
+	end
+	if not q.invoked_sent and (NPC.IsStunned(me) or NPC.IsSilenced(me) or NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_HEXED)) then
+		state.invoke_q = nil
+		return false
+	end
 	local inv, slot = H.is_invoked(me, q.ability)
 	local done_pos = inv and (not q.prefer_primary or slot == 3)
 	if q.invoked_sent and (done_pos or (inv and now >= q.invoked_at + 0.14)) then
@@ -3436,7 +3552,7 @@ function H.tick_invoke(me, now)
 			return false
 		end
 	end
-	if now >= (q.deadline or 0) then
+	if now >= q.invoked_at + 0.28 or now >= (q.deadline or 0) then
 		state.invoke_q = nil
 		H.log("invoke timeout for " .. tostring(q.spell_id))
 		return false
@@ -3773,6 +3889,11 @@ function H.update_enemies(me, now)
 		end
 	end
 	if state.tornado_flight and now >= (state.tornado_flight.expire_at or 0) then
+		local tf = state.tornado_flight
+		local tf_tr = tf.target and state.enemies[tf.target] or nil
+		if tf.target and tf_tr and (tf_tr.cyclone_end or 0) <= now and (tf_tr.landing_end or 0) <= now then
+			state.tornado_missed = { target = tf.target, until_at = now + 2.0 }
+		end
 		state.tornado_flight = nil
 	end
 	if state.active_emp and now >= (state.active_emp.explode_at or 0) then
@@ -3920,16 +4041,17 @@ function H.ice_wall_cast_lead(me)
 end
 
 function H.ice_wall_target_point(me, target, aim_pos, tr, now, for_cast)
+	if aim_pos then return aim_pos end
 	if target and tr and not tr.dormant and not tr.invuln
 		and (tr.cyclone_end or 0) <= now and (tr.disable_end or 0) <= now + 0.12
 	then
 		local _, _, vlen = H.norm2d(tr.vx, tr.vy)
 		if vlen >= 45 then
 			local lead_t = for_cast and H.ice_wall_cast_lead(me) or (H.ice_wall_cast_lead(me) + 0.12)
-			return H.predict_enemy_pos(target, lead_t, now) or aim_pos
+			return H.predict_enemy_pos(target, lead_t, now) or H.target_pos(target, tr)
 		end
 	end
-	return (target and H.target_pos(target, tr)) or aim_pos
+	return target and H.target_pos(target, tr) or nil
 end
 
 function H.ice_wall_proj(me, pt, fx, fy)
@@ -3940,7 +4062,7 @@ function H.ice_wall_proj(me, pt, fx, fy)
 	if not ufx or not ufy then return nil, nil end
 	local mp = Entity.GetAbsOrigin(me)
 	local drift = 0
-	if NPC.IsRunning(me) and cfx and cfy then
+	if NPC.IsRunning(me) and not (state.wall_turn and state.wall_turn.mode == "turn") and cfx and cfy then
 		local one_way = H.clamp(NetChannel.GetAvgLatency() * 0.5, 0.015, 0.08)
 		drift = math.min(50, (NPC.GetMoveSpeed(me) or 320) * (one_way + 0.055))
 	end
@@ -3956,9 +4078,9 @@ function H.ice_wall_hits_point(me, pt, loose)
 	local pf, pr = H.ice_wall_proj(me, pt)
 	if not pf then return false end
 	if loose then
-		return pf >= 125 and pf <= 275 and pr <= 510
+		return pf >= 110 and pf <= 290 and pr <= 510
 	end
-	return pf >= 145 and pf <= 255 and pr <= 460
+	return pf >= 125 and pf <= 275 and pr <= 460
 end
 
 function H.ice_wall_hits_now(me, aim_pos, loose)
@@ -4064,7 +4186,7 @@ function H.compute_ice_wall_dir(me, target, aim_pos, locked_side, now)
 	if d <= 215 and not runway_fx then
 		return ux, uy, 0
 	end
-	local max_d = (ui.hitrun:Get() and ui.kiting:Get()) and 520 or 500
+	local max_d = (ui.hitrun:Get() and ui.kiting:Get()) and 640 or 620
 	if d > max_d then return nil, nil, 0 end
 	local c = H.clamp(200 / d, -0.98, 0.98)
 	local s = math.sqrt(math.max(0, 1 - c * c))
@@ -4158,15 +4280,15 @@ function H.align_ice_wall(me, target, aim_pos, tr, now, prealign)
 
 	if no_walk and d > 500 then
 		state.wall_turn = nil
-		return "skip"
+		return "cast"
 	end
 
 	local kite_on = ui.hitrun:Get() and ui.kiting:Get()
 	local atk_r = (NPC.GetAttackRange(me) or 600) + (NPC.GetAttackRangeBonus(me) or 0)
 	local keep_r = kite_on and math.min(atk_r - 25, atk_r * (ui.keep_distance:Get() / 100)) or 0
-	local app_start = kite_on and math.max(340, math.min(500, keep_r)) or 340
-	local app_max = kite_on and math.max(440, math.min(520, keep_r + 15)) or 440
-	local app_dist = kite_on and math.max(200, math.min(500, keep_r)) or 200
+	local app_start = kite_on and math.max(520, math.min(600, keep_r)) or 520
+	local app_max = 640
+	local app_dist = kite_on and math.max(240, math.min(460, keep_r)) or 280
 
 	if not no_walk and ((wt.mode ~= "turn" and d > app_start) or d > app_max) then
 		wt.mode = "approach"
@@ -4175,9 +4297,9 @@ function H.align_ice_wall(me, target, aim_pos, tr, now, prealign)
 		wt.held = false
 		if not prealign then
 			if not wt.approach_started_at then wt.approach_started_at = now end
-			if (now - wt.approach_started_at) >= 1.10 and d > 480 then
+			if (now - wt.approach_started_at) >= 0.85 and d > 600 then
 				state.wall_turn = nil
-				return "skip"
+				return "cast"
 			end
 		end
 		if not no_walk and not (tr and tr.dormant and not ui.fog_chase:Get()) and now - state.last_move_at >= 0.18 and H.queue_len() < 2 then
@@ -4201,7 +4323,7 @@ function H.align_ice_wall(me, target, aim_pos, tr, now, prealign)
 		return "wait"
 	end
 
-	if d < 130 or (wt.mode == "stepout" and d < 165) then
+	if d < 105 or (wt.mode == "stepout" and d < 135) then
 		wt.mode = "stepout"
 		wt.turn_started_at = nil
 		wt.approach_started_at = nil
@@ -4211,12 +4333,12 @@ function H.align_ice_wall(me, target, aim_pos, tr, now, prealign)
 			state.wall_turn = nil
 			return "cast"
 		end
-		if not wt.stand or H.dist2d(pt, wt.stand) < 155 then
+		if not wt.stand or H.dist2d(pt, wt.stand) < 135 then
 			local s_pt = nil
 			if ax then
 				local px, py = -ay, ax
-				local p1 = Vector(pt.x + px * 195, pt.y + py * 195, pt.z)
-				local p2 = Vector(pt.x - px * 195, pt.y - py * 195, pt.z)
+				local p1 = Vector(pt.x + px * 160, pt.y + py * 160, pt.z)
+				local p2 = Vector(pt.x - px * 160, pt.y - py * 160, pt.z)
 				local t1 = (not GridNav or not GridNav.IsTraversable or GridNav.IsTraversable(p1))
 				local t2 = (not GridNav or not GridNav.IsTraversable or GridNav.IsTraversable(p2))
 				if t1 and t2 then
@@ -4233,7 +4355,7 @@ function H.align_ice_wall(me, target, aim_pos, tr, now, prealign)
 					local cfx, cfy = H.hero_forward_2d(me)
 					bx, by = cfx or 1, cfy or 0
 				end
-				s_pt = H.clamp_traversable(pt, Vector(pt.x - bx * 195, pt.y - by * 195, pt.z))
+				s_pt = H.clamp_traversable(pt, Vector(pt.x - bx * 160, pt.y - by * 160, pt.z))
 			end
 			wt.stand = s_pt
 		end
@@ -4258,24 +4380,24 @@ function H.align_ice_wall(me, target, aim_pos, tr, now, prealign)
 	end
 	local cfx, cfy = H.hero_forward_2d(me)
 	local dot = (fx and cfx) and (cfx * fx + cfy * fy) or 0
-	local req_dot = (d > 360) and 0.996 or ((d > 230) and 0.993 or 0.985)
+	local req_dot = (d > 520) and 0.992 or ((d > 300) and 0.988 or 0.982)
 	if not prealign then
 		local turn_elapsed = wt.turn_started_at and (now - wt.turn_started_at) or 0
 		if dot >= req_dot and (not NPC.IsTurning(me) or dot >= 0.997) and H.ice_wall_hits_point(me, pt_cast, false) then
 			state.wall_turn = nil
 			return "cast"
 		end
-		if turn_elapsed >= 0.30 and dot >= 0.988 and H.ice_wall_hits_point(me, pt_cast, true) then
+		if turn_elapsed >= 0.30 and dot >= 0.980 and H.ice_wall_hits_point(me, pt_cast, true) then
 			state.wall_turn = nil
 			return "cast"
 		end
-		if turn_elapsed >= 0.50 then
+		if turn_elapsed >= 0.65 then
 			if H.ice_wall_hits_point(me, pt_cast, true) then
 				state.wall_turn = nil
 				return "cast"
 			end
 			state.wall_turn = nil
-			return "skip"
+			return "cast"
 		end
 	elseif dot >= req_dot and H.ice_wall_hits_point(me, pt_cast, false) then
 		if NPC.IsRunning(me) and not wt.held and H.queue_len() < 2 then
@@ -4289,9 +4411,19 @@ function H.align_ice_wall(me, target, aim_pos, tr, now, prealign)
 	end
 	if fx then
 		wt.held = false
-		H.turn_hero_to(me, fx, fy, now, "ivp_turn", 16)
+		H.turn_hero_to(me, fx, fy, now, "ivp_turn", 12)
 	end
 	return "wait"
+end
+
+function H.should_skip_ss_after_tornado_miss(target, tr, now)
+	local miss = state.tornado_missed
+	if not miss or miss.target ~= target or now >= (miss.until_at or 0) then
+		return false
+	end
+	if not tr then return false end
+	local controlled = math.max((tr.cc_end or 0) - now, (tr.disable_end or 0) - now, (tr.hard_lock_end or 0) - now) > 0.5
+	return not controlled and not tr.ice_walled and not tr.cold_snapped and (tr.ms or 0) >= 275
 end
 
 function H.sun_strike_aim(me, target, tr, now)
@@ -4299,6 +4431,10 @@ function H.sun_strike_aim(me, target, tr, now)
 	if not tp then return nil end
 	if not tr or tr.cyclone_end > now or tr.invuln then
 		return tp
+	end
+	if state.tornado_flight and state.tornado_flight.target == target and state.tornado_flight.hit_at > now then
+		local fl_t = math.max(0, state.tornado_flight.hit_at - now)
+		return H.predict_enemy_pos(target, fl_t, now) or tp
 	end
 	local lat = NetChannel.GetAvgLatency()
 	local ss_t = H.action_delay(me, "sun_strike", 0) + lat + H.get_cmd_delay() * 0.65
@@ -4332,24 +4468,46 @@ function H.sun_strike_aim(me, target, tr, now)
 		local eff_t = ss_t * (tr.cold_snapped and 0.68 or 0.90)
 		return H.clamp_traversable(tp, Vector(tp.x + vx * spd * eff_t, tp.y + vy * spd * eff_t, tp.z))
 	end
-	if tr.cold_snapped and (tr.disable_end or 0) <= now then
+	local dis_rem = math.max(0, (tr.disable_end or 0) - now)
+	local hard_rem = math.max(0, (tr.hard_lock_end or 0) - now)
+	if tr.cold_snapped then
 		local vx, vy, vlen = H.norm2d(tr.vx, tr.vy)
+		if vlen < 20 and not tr.dormant and NPC.IsRunning(target) then
+			local fx, fy = H.hero_forward_2d(target)
+			if fx then
+				vx, vy, vlen = fx, fy, tr.ms or 240
+			end
+		end
 		if vlen < 20 then return tp end
 		local spd = math.min(vlen, (tr.ms and tr.ms > 40) and tr.ms or vlen)
-		local eff_t = ss_t * 0.58
+		local eff_t = ss_t * 0.90
 		return H.clamp_traversable(tp, Vector(tp.x + vx * spd * eff_t, tp.y + vy * spd * eff_t, tp.z))
 	end
-	if tr.is_hex or (tr.disable_end or 0) > now then
+	if tr.is_hex or ((tr.disable_end or 0) > now and not tr.cold_snapped) then
 		return H.clamp_traversable(tp, H.predict_enemy_pos(target, ss_t, now) or tp)
 	end
 	local vx, vy, vlen = H.norm2d(tr.vx, tr.vy)
-	if vlen < 25 then return tp end
 	local tfx, tfy = nil, nil
 	local turning = false
 	if not tr.dormant and Entity.IsNPC(target) then
 		tfx, tfy = H.hero_forward_2d(target)
 		turning = NPC.IsTurning(target) == true
 	end
+	if tr.ms and tr.ms > 30 and tr.ms <= 285 then
+		if vlen < 20 and not tr.dormant and Entity.IsNPC(target) and NPC.IsRunning(target) and tfx then
+			vx, vy, vlen = tfx, tfy, tr.ms
+		end
+		if vlen < 20 then return tp end
+		local dot_s = tfx and (vx * tfx + vy * tfy) or 1.0
+		local bx, by = vx, vy
+		if (turning or dot_s < 0.72) and tfx then
+			bx, by = H.norm2d(vx * 0.55 + tfx * 0.45, vy * 0.55 + tfy * 0.45)
+		end
+		local spd_s = math.min(vlen, tr.ms)
+		local eff_t = ss_t * ((turning or dot_s < 0.72) and 0.62 or 0.94)
+		return H.clamp_traversable(tp, Vector(tp.x + bx * spd_s * eff_t, tp.y + by * spd_s * eff_t, tp.z))
+	end
+	if vlen < 25 then return tp end
 	local dot = tfx and (vx * tfx + vy * tfy) or 1.0
 	if turning or dot < 0.72 then
 		local bx, by = H.norm2d(vx * 0.5 + (tfx or vx) * 0.5, vy * 0.5 + (tfy or vy) * 0.5)
@@ -4395,11 +4553,40 @@ function H.aim_for_action(me, id, target, locked_point, now)
 		return H.sun_strike_aim(me, target, tr, now), nil
 	elseif id == "chaos_meteor" then
 		local d = H.action_delay(me, "chaos_meteor", 0) + lat
-		local p = H.predict_enemy_pos(target, d, now) or tp
+		local p = tp
+		local ab = state.active_blast
+		if tr and (tr.cyclone_end > now or tr.landing_end > now) then
+			p = tp
+		elseif state.tornado_flight and state.tornado_flight.target == target and state.tornado_flight.hit_at > now then
+			p = H.predict_enemy_pos(target, math.max(0, state.tornado_flight.hit_at - now), now) or tp
+		elseif ab and ab.target == target and now < ab.end_at then
+			local elapsed = math.max(0, now - ab.hit_at)
+			local u = H.clamp(elapsed / math.max(0.1, ab.kb_dur), 0, 1)
+			local rem_kb = (195 * ab.kb_dur) * (1 - u) * (1 - u)
+			p = Vector(tp.x + ab.dir_x * rem_kb, tp.y + ab.dir_y * rem_kb, tp.z)
+		else
+			local lead_d = d
+			if tr and not tr.dormant and Entity.IsNPC(target) and (tr.disable_end or 0) <= now then
+				local vx, vy, vlen = H.norm2d(tr.vx, tr.vy)
+				local tfx, tfy = H.hero_forward_2d(target)
+				local dot_m = (tfx and vlen >= 25) and (vx * tfx + vy * tfy) or 1.0
+				if NPC.IsTurning(target) or dot_m < 0.72 then
+					lead_d = d * 0.68
+				end
+			end
+			p = H.predict_enemy_pos(target, lead_d, now) or tp
+		end
 		p = H.cluster_aim(me, target, p, 220)
 		local nx, ny, dist = H.norm2d(p.x - mp.x, p.y - mp.y)
-		if dist > 160 then
-			p = Vector(p.x - nx * 135, p.y - ny * 135, p.z)
+		if dist > 165 then
+			local pull = math.min(115, dist - 140)
+			p = Vector(p.x - nx * pull, p.y - ny * pull, p.z)
+		elseif dist < 70 then
+			local rx, ry, rl = H.norm2d(tr and tr.vx or 0, tr and tr.vy or 0)
+			if rl < 20 then rx, ry = H.hero_forward_2d(target) end
+			if not rx then rx, ry = H.hero_forward_2d(me) end
+			rx, ry = rx or 1, ry or 0
+			p = Vector(mp.x + rx * 120, mp.y + ry * 120, p.z)
 		end
 		return p, nil
 	elseif id == "deafening_blast" then
@@ -4458,12 +4645,12 @@ function H.aim_for_action(me, id, target, locked_point, now)
 		local b_ent = select(1, H.get_action_entity(me, "blink"))
 		local raw_r = b_ent and Ability.GetCastRange(b_ent) or 0
 		local max_jump = math.min(1180, raw_r > 200 and (raw_r - 20) or 1180)
-		local off = ui.blink_safe_dist:Get()
+		local off = H.clamp(ui.blink_safe_dist:Get(), 0, 350)
 		local want_jump = math.max(0, dist - off)
 		if want_jump > max_jump then
 			want_jump = max_jump
 		end
-		if want_jump < 60 then
+		if want_jump < 55 then
 			return nil, nil
 		end
 		return H.clamp_traversable(tp, Vector(mp.x + nx * want_jump, mp.y + ny * want_jump, tp.z)), nil
@@ -4485,6 +4672,13 @@ function H.select_target(me)
 	local eff_rad = rad
 	if H.is_blink_ready(me) then
 		eff_rad = math.max(rad, 1600)
+	end
+	local lv_t = state.orb_lv or H.orb_levels(me)
+	if H.recipe_learned(K.SPELLS.tornado.recipe, lv_t) then
+		local t_ab = NPC.GetAbility(me, K.SPELLS.tornado.ability)
+		if t_ab and Ability.GetCooldown(t_ab) <= 0.15 then
+			eff_rad = math.max(eff_rad, 1500)
+		end
 	end
 	if ui.target_style:Get() == 0 and state.locked_target and state.enemies[state.locked_target] and H.is_target_fog_valid(state.locked_target, me, now) then
 		local lpos = H.target_pos(state.locked_target, state.enemies[state.locked_target])
@@ -4593,7 +4787,9 @@ function H.cyclone_wait_seconds(me, target, id, dist, now)
 			return 0
 		end
 		local mh_pre = (id == "meteor_hammer" or id == "starforge") and (lift_dur < H.hammer_total_delay(me, id) - 0.12) and (flight_rem <= 0.30) and not (tr and tr.ready_escape)
-		local ss_pre = ((id == "sun_strike" or id == "cataclysm") and lift_dur < 1.65 and flight_rem <= 0.35)
+		local t_now_pos = H.target_pos(target, tr)
+		local torn_on_track = t_now_pos and state.tornado_flight.hit_pos and H.dist2d(t_now_pos, state.tornado_flight.hit_pos) <= 170
+		local ss_pre = ((id == "sun_strike" or id == "cataclysm") and lift_dur < 1.65 and flight_rem <= 0.16 and torn_on_track)
 		if ss_pre or mh_pre then
 			lift_end = state.tornado_flight.hit_at + lift_dur
 		elseif flight_rem > 0.02 then
@@ -4868,32 +5064,46 @@ function H.should_cast_tornado(me, target, dist, tr, now)
 		if cc_rem > 0.25 then return false end
 		return true
 	end
-	if cc_rem > 0.25 then return false end
+	if state.combo_did_cast and now < (state.no_tornado_until or 0) then return false end
+	if cc_rem > 0.25 or tr.taunted or (tr.hard_lock_end or 0) > now + 0.15 then return false end
 	if (tr.stunned or tr.rooted or tr.is_hex or tr.nightmared or tr.frozen or tr.taunted) and cc_rem > 0.18 then
 		return false
 	end
 	local tp = H.target_pos(target, tr)
 	if not tp then return true end
-	if state.active_meteor and now < state.active_meteor.end_at and H.dist2d(tp, state.active_meteor.pos) <= 560 then
+	if state.active_meteor and now < state.active_meteor.end_at and H.dist2d(tp, state.active_meteor.pos) <= 1150 then
 		return false
 	end
-	if state.active_ss and now < state.active_ss.end_at and H.dist2d(tp, state.active_ss.pos) <= 450 then
+	if state.active_ss and now < state.active_ss.end_at and (state.active_ss.target == target or H.dist2d(tp, state.active_ss.pos) <= 650) then
 		return false
 	end
-	if tr.ice_walled or (tr.cold_snapped and dist <= 560) then
+	if state.active_emp and now < state.active_emp.explode_at and H.dist2d(tp, state.active_emp.pos) <= 680 and (state.active_emp.explode_at - now) <= H.tornado_lift_duration(me, target) + 0.15 then
 		return false
 	end
-	if ui.smart_tornado:Get() and dist <= 720 then
+	if state.active_blast and now < state.active_blast.end_at + 0.35 and (not state.active_blast.target or state.active_blast.target == target) then
+		return false
+	end
+	if tr.ice_walled or (tr.cold_snapped and dist <= 780) then
+		return false
+	end
+	if ui.smart_tornado:Get() then
 		local my_team = Entity.GetTeamNum(me)
-		local allies_hitting = 0
+		local allies_close = 0
 		for _, h in ipairs(Heroes.GetAll()) do
-			if h ~= me and Entity.GetTeamNum(h) == my_team and Entity.IsAlive(h) and H.dist2d(Entity.GetAbsOrigin(h), tp) <= 500 then
-				if NPC.IsAttacking(h) or H.dist2d(Entity.GetAbsOrigin(h), tp) <= 260 then
-					allies_hitting = allies_hitting + 1
+			if h ~= me and Entity.GetTeamNum(h) == my_team and Entity.IsAlive(h) and not NPC.IsIllusion(h) then
+				local da = H.dist2d(Entity.GetAbsOrigin(h), tp)
+				if da <= 360 then
+					return false
+				end
+				if da <= 750 and (NPC.IsAttacking(h) or NPC.IsChannellingAbility(h)) then
+					return false
+				end
+				if da <= 650 then
+					allies_close = allies_close + 1
 				end
 			end
 		end
-		if allies_hitting >= 1 then
+		if allies_close >= 2 then
 			return false
 		end
 	end
@@ -4906,6 +5116,103 @@ function H.should_cast_tornado(me, target, dist, tr, now)
 				end
 			end
 		end
+	end
+	return true
+end
+
+function H.should_cast_slot_tornado(me, target, dist, tr, now)
+	if not target or not tr then return true end
+	if tr.invuln or tr.out_of_game then return false end
+	local cyclone_rem = math.max(0, (tr.cyclone_end or 0) - now)
+	local landing_rem = math.max(0, (tr.landing_end or 0) - now)
+	if cyclone_rem > 0.05 or landing_rem > 0.05 then return false end
+	if not ui.smart_tornado:Get() then return true end
+	if tr.channel_tp or tr.channel_spell then
+		return math.max(0, (tr.cc_end or 0) - now) <= 0.35
+	end
+	local cc_rem = math.max(0, (tr.cc_end or 0) - now)
+	if cc_rem > 0.45 or tr.taunted or (tr.hard_lock_end or 0) > now + 0.25 then return false end
+	if state.wave and state.wave.idx > 1 and now < (state.no_tornado_until or 0) then return false end
+	local tp = H.target_pos(target, tr)
+	if not tp then return true end
+	if state.active_meteor and now < state.active_meteor.end_at and H.dist2d(tp, state.active_meteor.pos) <= 1150 then
+		return false
+	end
+	if state.active_ss and now < state.active_ss.end_at and (state.active_ss.target == target or H.dist2d(tp, state.active_ss.pos) <= 650) then
+		return false
+	end
+	if state.active_emp and now < state.active_emp.explode_at and H.dist2d(tp, state.active_emp.pos) <= 680 and (state.active_emp.explode_at - now) <= H.tornado_lift_duration(me, target) + 0.15 then
+		return false
+	end
+	local my_team = Entity.GetTeamNum(me)
+	local allies_close = 0
+	for _, h in ipairs(Heroes.GetAll()) do
+		if h ~= me and Entity.GetTeamNum(h) == my_team and Entity.IsAlive(h) and not NPC.IsIllusion(h) then
+			local da = H.dist2d(Entity.GetAbsOrigin(h), tp)
+			if da <= 360 then
+				return false
+			end
+			if da <= 750 and (NPC.IsAttacking(h) or NPC.IsChannellingAbility(h)) then
+				return false
+			end
+			if da <= 650 then
+				allies_close = allies_close + 1
+			end
+		end
+	end
+	if allies_close >= 2 then
+		return false
+	end
+	return true
+end
+
+function H.enemy_has_nearby_save_support(me, target, tp)
+	if not tp then return false end
+	local my_team = Entity.GetTeamNum(me)
+	for _, h in ipairs(Heroes.GetAll()) do
+		if h ~= target and Entity.GetTeamNum(h) ~= my_team and Entity.IsAlive(h) and not NPC.IsIllusion(h) and not Entity.IsDormant(h) then
+			if H.dist2d(tp, Entity.GetAbsOrigin(h)) <= 1100 and not NPC.IsStunned(h) and not NPC.IsSilenced(h) and not NPC.HasState(h, Enum.ModifierState.MODIFIER_STATE_HEXED) then
+				local hn = NPC.GetUnitName(h)
+				if hn == "npc_dota_hero_dazzle" or hn == "npc_dota_hero_oracle" or hn == "npc_dota_hero_shadow_demon"
+					or hn == "npc_dota_hero_obsidian_destroyer" or hn == "npc_dota_hero_abaddon" or hn == "npc_dota_hero_omniknight"
+					or hn == "npc_dota_hero_vengefulspirit" or hn == "npc_dota_hero_tusk" or hn == "npc_dota_hero_pugna"
+					or hn == "npc_dota_hero_phoenix" or hn == "npc_dota_hero_wisp" or hn == "npc_dota_hero_ringmaster"
+					or hn == "npc_dota_hero_snapfire" or hn == "npc_dota_hero_pudge"
+				then
+					return true
+				end
+				for _, sn in ipairs({ "item_glimmer_cape", "item_force_staff", "item_hurricane_pike", "item_lotus_orb", "item_solar_crest", "item_wind_waker", "item_cyclone", "item_pavise", "item_guardian_greaves" }) do
+					local it = NPC.GetItem(h, sn, true)
+					if it and Ability.GetCooldown(it) <= 0.05 then
+						return true
+					end
+				end
+			end
+		end
+	end
+	return false
+end
+
+function H.should_open_with_hard_cc_item(me, target, dist, tr, now, slot_opens_tornado)
+	if not tr then return true end
+	if tr.ready_escape or tr.ready_dispel or tr.channel_tp or tr.channel_spell then
+		return true
+	end
+	local tp = H.target_pos(target, tr)
+	if H.enemy_has_nearby_save_support(me, target, tp) then
+		return true
+	end
+	if not tr.dormant and Entity.IsNPC(target) and not NPC.IsRanged(target) and (NPC.GetAttackRange(target) or 150) <= 260 and dist <= 320 then
+		return true
+	end
+	if state.combo_did_cast then
+		return true
+	end
+	if slot_opens_tornado then
+		return false
+	end
+	if H.can_dyn_spell(me, "tornado", target, tr, false, dist) and H.should_cast_tornado(me, target, dist, tr, now) then
+		return false
 	end
 	return true
 end
@@ -4974,14 +5281,14 @@ function H.can_dyn_spell(me, sid, target, tr, is_cursor, dist)
 	if sid == "alacrity" or sid == "forge_spirit" or sid == "sun_strike" or sid == "cataclysm" then
 		return true
 	end
-	local blink_reach = H.is_blink_ready(me) and 1100 or 0
-	if dist <= H.spell_cast_range(me, ent, def, sid) + 220 + blink_reach then
+	local slack = H.is_blink_ready(me) and 1160 or 60
+	if dist <= H.spell_cast_range(me, ent, def, sid) + slack then
 		return true
 	end
 	return false
 end
 
-function H.pick_smart_item_internal(me, target, dist, tr, now, explicit_skip)
+function H.pick_smart_item_internal(me, target, dist, tr, now, explicit_skip, defer_for_tornado)
 	if (not ui.items_enable:Get() and not ui.neutrals_enable:Get()) or not target then return nil end
 	local invuln = tr and tr.invuln or false
 	local oog = tr and tr.out_of_game or false
@@ -5002,7 +5309,7 @@ function H.pick_smart_item_internal(me, target, dist, tr, now, explicit_skip)
 	if ui.items_enable:Get() then
 		for _, menu_name in ipairs(ui.items:ListEnabled()) do
 			local id, def = H.find_item_by_menu(menu_name)
-			if id and def and (not explicit_skip or not explicit_skip[id]) and id ~= "refresher" and id ~= "eul" and id ~= "wind_waker" and id ~= "blink" then
+			if id and def and H.is_hud_item_enabled(id, "off") and (not explicit_skip or not explicit_skip[id]) and id ~= "refresher" and id ~= "eul" and id ~= "wind_waker" and id ~= "blink" then
 				local is_ch_hammer = (id == "meteor_hammer" or id == "starforge")
 				if (not invuln and not oog) or is_ch_hammer then
 					local ok, ent = H.can_cast_action(me, id, false)
@@ -5027,11 +5334,15 @@ function H.pick_smart_item_internal(me, target, dist, tr, now, explicit_skip)
 								end
 								item_ok = safe_chan and ctrl_win
 							elseif id == "hex" or id == "abyssal" then
-								if ui.hex_no_overlap:Get() and (hard_rem > 0.35 or air_rem > 0.20 or (cc_rem > 0.35 and not (tr and tr.ready_dispel))) then
+								if defer_for_tornado and not H.should_open_with_hard_cc_item(me, target, dist, tr, now, true) then
+										item_ok = false
+									elseif ui.hex_no_overlap:Get() and (hard_rem > 0.35 or air_rem > 0.20 or (cc_rem > 0.35 and not (tr and tr.ready_dispel))) then
 									item_ok = false
 								end
 							elseif id == "atos" or id == "gleipnir" then
-								if cc_rem > 0.35 or air_rem > 0.25 then
+								if defer_for_tornado and not tr.ready_escape and not tr.channel_tp and not tr.channel_spell then
+										item_ok = false
+									elseif cc_rem > 0.35 or air_rem > 0.25 then
 									item_ok = false
 								else
 									if not (tr and (tr.linken or tr.lotus or tr.dormant)) then
@@ -5118,6 +5429,15 @@ function H.pick_smart_slot_item(me, target, sl, start_idx, now)
 	local skip = {}
 	local acts = sl.actions or {}
 	local defer_hammer = false
+	local next_is_tornado = acts[start_idx] == "tornado"
+	local tornado_ready = next_is_tornado and H.can_cast_action(me, "tornado", true)
+	local defer_for_tornado = false
+	local item_tr = state.enemies[target]
+	local item_tp = H.target_pos(target, item_tr)
+	if next_is_tornado and tornado_ready and item_tr and item_tp then
+		local item_dist = H.dist2d(Entity.GetAbsOrigin(me), item_tp)
+		defer_for_tornado = H.should_cast_slot_tornado(me, target, item_dist, item_tr, now)
+	end
 	for i = start_idx, #acts do
 		local act_id = acts[i]
 		if K.ITEMS[act_id] then
@@ -5148,7 +5468,7 @@ function H.pick_smart_slot_item(me, target, sl, start_idx, now)
 	local tp = H.target_pos(target, tr)
 	if not tp then return nil end
 	local dist = H.dist2d(Entity.GetAbsOrigin(me), tp)
-	return H.pick_smart_item_internal(me, target, dist, tr, now, skip)
+	return H.pick_smart_item_internal(me, target, dist, tr, now, skip, defer_for_tornado)
 end
 
 function H.count_alive_enemy_heroes(me, ref_pos)
@@ -5241,7 +5561,7 @@ function H.pick_air_landing_item(me, target, dist, tr, now)
 	end
 	for _, menu_name in ipairs(ui.items:ListEnabled()) do
 		local id, def = H.find_item_by_menu(menu_name)
-		if id and def and (id == "hex" or id == "bloodthorn" or id == "orchid" or id == "nullifier" or id == "ethereal" or id == "dagon" or id == "atos" or id == "gleipnir" or id == "abyssal") then
+		if id and def and H.is_hud_item_enabled(id, "off") and (id == "hex" or id == "bloodthorn" or id == "orchid" or id == "nullifier" or id == "ethereal" or id == "dagon" or id == "atos" or id == "gleipnir" or id == "abyssal") then
 			if item_ready_for_landing(id, def) then
 				return id
 			end
@@ -5296,7 +5616,7 @@ function H.assess_dynamic_context(me, target, tr, lv, dist, near_count, cyclone_
 	local meteor_ready = my_mana >= 200 and H.can_dyn_spell(me, "chaos_meteor", target, tr, false, dist)
 	local meteor_just = H.meteor_is_justified(me, target, dist, tr, cyclone_rem, ctrl_rem) or air_rem >= 0.25
 	local ss_ready = my_mana >= 175 and H.can_dyn_spell(me, "sun_strike", target, tr, false, dist)
-	local ss_usable = air_rem >= 1.10 or ctrl_rem >= 0.85 or (not ui.smart_dyn_ss:Get()) or (tr and (tr.ice_walled or (tr.cold_snapped and tr.ms < 250)) and not is_elusive)
+	local ss_usable = air_rem >= 1.10 or ctrl_rem >= 0.85 or (not ui.smart_dyn_ss:Get()) or (tr and (tr.ice_walled or (tr.cold_snapped and tr.ms < 250) or (tr.ms <= 245 and not tr.ready_escape) or (tr.ms <= 245 and not tr.ready_escape)) and not is_elusive)
 	local ss_lethal_ready = visible and ss_ready and dmg_ss >= target_eff_hp and ss_usable
 	return {
 		my_mana = my_mana,
@@ -5312,7 +5632,7 @@ function H.assess_dynamic_context(me, target, tr, lv, dist, near_count, cyclone_
 		is_tanky = is_tanky,
 		save_mana_for_meteor = my_mana < 420 and meteor_ready and meteor_just and dmg_meteor >= dmg_emp * 1.35,
 		save_mana_for_ss = my_mana < 360 and ss_lethal_ready,
-		wall_max_d = is_melee_threat and 270 or 340,
+		wall_max_d = is_melee_threat and 460 or 620,
 		target_silenced = visible and NPC.IsSilenced(target) == true or false,
 	}
 end
@@ -5359,7 +5679,7 @@ function H.build_dynamic_action(me, target, is_cursor, now)
 	local dist = tp and H.dist2d(mp, tp) or 9999
 	local target_hp = (target and not (tr and tr.dormant)) and Entity.GetHealth(target) or 9999
 	local atk_r = (NPC.GetAttackRange(me) or 600) + (NPC.GetAttackRangeBonus(me) or 0)
-	local overkill_low = target and not is_cursor and target_hp < 260 and dist <= atk_r + 120
+	local overkill_low = target and not is_cursor and target_hp < math.min(200, (NPC.GetTrueDamage(me) or 65) * 1.8) and dist <= atk_r - 20
 	local want_cata = (not is_cursor) and target and H.should_use_cataclysm(me, target, tr, target_hp, dist, now)
 	local ref_pos = target and tp or nil
 	local _, near_count = H.count_alive_enemy_heroes(me, ref_pos)
@@ -5370,7 +5690,8 @@ function H.build_dynamic_action(me, target, is_cursor, now)
 	local ctx = (not is_cursor and target and tr) and H.assess_dynamic_context(me, target, tr, lv, dist, near_count, cyclone_rem, air_rem, ctrl_rem, now) or nil
 
 	if not is_cursor and target then
-		local smart_id = H.pick_smart_item_internal(me, target, dist, tr, now, { meteor_hammer = true, starforge = true })
+		local defer_dyn_tornado = not state.combo_did_cast and H.should_cast_tornado(me, target, dist, tr, now)
+			local smart_id = H.pick_smart_item_internal(me, target, dist, tr, now, { meteor_hammer = true, starforge = true }, defer_dyn_tornado)
 		if smart_id then return smart_id, false end
 	end
 
@@ -5395,13 +5716,13 @@ function H.build_dynamic_action(me, target, is_cursor, now)
 						if H.dyn_mana_skip_filler(me, sid, ctx, lv) then
 						elseif (sid == "forge_spirit" or sid == "alacrity") and target and not is_cursor and inv_cd <= 0.35 and dist > 540 then
 						elseif sid == "cold_snap" and tr and tr.cold_snapped then
-						elseif sid == "ice_wall" and ((tr and tr.ice_walled) or (not is_cursor and not H.has_quas_scepter(me) and dist > (ctx and ctx.wall_max_d or 340))) then
+						elseif sid == "ice_wall" and ((tr and tr.ice_walled) or (not is_cursor and not H.has_quas_scepter(me) and dist > (ctx and ctx.wall_max_d or 620))) then
 						elseif sid == "chaos_meteor" and target and not is_cursor and (overkill_low or not H.meteor_is_justified(me, target, dist, tr, cyclone_rem, ctrl_rem)) then
 						elseif sid == "deafening_blast" and target and not is_cursor and not H.blast_is_justified(me, target, dist, tr, cyclone_rem, ctrl_rem, target_hp, now) then
-						elseif sid == "emp" and target and not is_cursor and (ctrl_rem < 1.4 and not (tr and tr.ice_walled) or not H.emp_has_value(me, target, tr, lv, now)) then
+						elseif sid == "emp" and target and not is_cursor and (not H.emp_has_value(me, target, tr, lv, now) or (ctrl_rem < 0.65 and not (tr and (tr.ice_walled or tr.cold_snapped or tr.ms <= 260)))) then
 						elseif sid == "tornado" and target and not is_cursor and not H.should_cast_tornado(me, target, dist, tr, now) then
 						elseif sid == "cataclysm" and (is_cursor or not target or not want_cata or (ctx and ctx.is_squishy) or (ctrl_rem < 1.1 and not (tr and tr.ice_walled))) then
-						elseif sid == "sun_strike" and (is_cursor or not target or want_cata or overkill_low or (ctrl_rem < 1.1 and not (tr and tr.ice_walled))) then
+						elseif sid == "sun_strike" and (is_cursor or not target or H.should_skip_ss_after_tornado_miss(target, tr, now) or want_cata or overkill_low or (ctrl_rem < 1.1 and not (tr and tr.ice_walled))) then
 						else
 							return sid, false
 						end
@@ -5448,7 +5769,7 @@ function H.build_dynamic_action(me, target, is_cursor, now)
 		if not emp_skip and H.can_dyn_spell(me, "emp", target, tr, false, dist) and lv.W >= 2 and air_rem >= 0.45 and air_rem <= 3.35 and H.emp_has_value(me, target, tr, lv, now) then
 			return "emp", false
 		end
-		local wall_air_d = (ctx and ctx.is_melee_threat) and 270 or 330
+		local wall_air_d = (ctx and ctx.is_melee_threat) and 460 or 550
 		local ss_air_overkill = ctx and ctx.is_squishy and ctx.target_eff_hp <= 400 and dist <= atk_r + 120
 		local cyc_seq = { "cataclysm", "sun_strike", "chaos_meteor", "deafening_blast", "ice_wall", "cold_snap", "forge_spirit", "alacrity" }
 		for _, sid in ipairs(cyc_seq) do
@@ -5495,7 +5816,7 @@ function H.build_dynamic_action(me, target, is_cursor, now)
 					return sid, false
 				elseif sid == "sun_strike" and not want_cata and not overkill_low and not elusive_root and (ctrl_rem >= 1.25 or (ctrl_rem >= 0.85 and not (ctx and ctx.is_elusive))) then
 					return sid, false
-				elseif sid == "ice_wall" and (H.has_quas_scepter(me) or dist <= (ctx and ctx.wall_max_d or 340)) and not (tr and tr.ice_walled) then
+				elseif sid == "ice_wall" and (H.has_quas_scepter(me) or dist <= (ctx and ctx.wall_max_d or 620)) and not (tr and tr.ice_walled) then
 					return sid, false
 				elseif sid == "chaos_meteor" and not overkill_low and ctrl_rem >= 0.50 then
 					return sid, false
@@ -5539,7 +5860,7 @@ function H.build_dynamic_action(me, target, is_cursor, now)
 				return "chaos_meteor", false
 			elseif brem <= 1.40 and H.can_dyn_spell(me, "deafening_blast", target, tr, false, dist) then
 				return "deafening_blast", false
-			elseif brem <= 1.20 and (H.has_quas_scepter(me) or dist <= (ctx and ctx.wall_max_d or 340)) and H.can_dyn_spell(me, "ice_wall", target, tr, false, dist) then
+			elseif brem <= 1.20 and (H.has_quas_scepter(me) or dist <= (ctx and ctx.wall_max_d or 620)) and H.can_dyn_spell(me, "ice_wall", target, tr, false, dist) then
 				return "ice_wall", false
 			elseif brem <= 1.40 and H.can_dyn_spell(me, "tornado", target, tr, false, dist) and H.should_cast_tornado(me, target, dist, tr, now) then
 				return "tornado", false
@@ -5556,10 +5877,10 @@ function H.build_dynamic_action(me, target, is_cursor, now)
 		if dist > 460 then
 			free_seq = { "tornado", "emp", "cold_snap", "forge_spirit", "alacrity", "chaos_meteor", "deafening_blast", "cataclysm", "sun_strike", "ice_wall" }
 		else
-			free_seq = { "cold_snap", "forge_spirit", "alacrity", "emp", "chaos_meteor", "ice_wall", "deafening_blast", "tornado", "cataclysm", "sun_strike" }
+			free_seq = { "tornado", "cold_snap", "forge_spirit", "alacrity", "emp", "chaos_meteor", "ice_wall", "deafening_blast", "cataclysm", "sun_strike" }
 		end
 	elseif target and not is_cursor and dist <= 300 then
-		free_seq = { "cold_snap", "ice_wall", "chaos_meteor", "deafening_blast", "cataclysm", "sun_strike", "forge_spirit", "alacrity" }
+		free_seq = { "tornado", "cold_snap", "ice_wall", "chaos_meteor", "deafening_blast", "cataclysm", "sun_strike", "forge_spirit", "alacrity" }
 	elseif lv.E >= lv.W and lv.E >= 3 then
 		if target and not is_cursor and dist > 360 then
 			if slow_invoke then
@@ -5583,7 +5904,7 @@ function H.build_dynamic_action(me, target, is_cursor, now)
 					return sid, false
 				end
 			elseif sid == "cold_snap" and (tr and tr.cold_snapped or invuln) then
-			elseif sid == "ice_wall" and (invuln or (tr and tr.ice_walled) or (not is_cursor and not H.has_quas_scepter(me) and dist > (ctx and ctx.wall_max_d or 340))) then
+			elseif sid == "ice_wall" and (invuln or (tr and tr.ice_walled) or (not is_cursor and not H.has_quas_scepter(me) and dist > (ctx and ctx.wall_max_d or 620))) then
 			elseif sid == "chaos_meteor" and target and not is_cursor then
 				if not overkill_low and H.meteor_is_justified(me, target, dist, tr, cyclone_rem, ctrl_rem) then
 					return sid, false
@@ -5593,13 +5914,13 @@ function H.build_dynamic_action(me, target, is_cursor, now)
 					return sid, false
 				end
 			elseif sid == "emp" and target and not is_cursor then
-				if tr and (tr.ice_walled or tr.ms < 260) and H.emp_has_value(me, target, tr, lv, now) then return sid, false end
+				if tr and (tr.ice_walled or tr.cold_snapped or tr.ms < 300 or ctrl_rem >= 0.45) and H.emp_has_value(me, target, tr, lv, now) then return sid, false end
 			elseif sid == "cataclysm" and target and not is_cursor then
 				if want_cata and not (ctx and ctx.is_squishy) and tr and (tr.ice_walled or (tr.cold_snapped and tr.ms < 260)) and not tr.ready_escape then
 					return sid, false
 				end
 			elseif sid == "sun_strike" and target and not is_cursor then
-				if not want_cata and not overkill_low and (not ui.smart_dyn_ss:Get() or (tr and (tr.ice_walled or (tr.cold_snapped and tr.ms < 250)) and not tr.ready_escape)) then
+				if not want_cata and not overkill_low and not H.should_skip_ss_after_tornado_miss(target, tr, now) and (not ui.smart_dyn_ss:Get() or (tr and (tr.ice_walled or (tr.cold_snapped and tr.ms < 250) or (tr.ms <= 245 and not tr.ready_escape)) and not tr.ready_escape)) then
 					return sid, false
 				end
 			else
@@ -6137,6 +6458,7 @@ function H.reset_combo_run()
 	state.ss_turn_wait = nil
 	state.wall_turn = nil
 	state.wall_skip_until = 0
+	state.no_tornado_until = 0
 	state.quick_wall = nil
 	state.last_move_pos = nil
 	state.last_combo_cast_at = 0
@@ -6152,7 +6474,7 @@ function H.try_blink_engage(me, target, tr, action_id, cast_range, dist_to_aim, 
 	local b_ok, b_ent = H.is_blink_ready(me)
 	if not b_ok or not b_ent then return false end
 	local bm = ui.blink_mode:Get()
-	local off = ui.blink_safe_dist:Get()
+	local off = H.clamp(ui.blink_safe_dist:Get(), 0, 350)
 	local me_hp_pct = Entity.GetHealth(me) / math.max(1, Entity.GetMaxHealth(me))
 	if H.count_free_threats_near(me, target, 850) >= 3 and me_hp_pct < 0.60 then
 		return false
@@ -6182,7 +6504,7 @@ function H.try_blink_engage(me, target, tr, action_id, cast_range, dist_to_aim, 
 
 	local want_blink = false
 	if bm == 1 then
-		if fresh_init and dist >= math.max(off + 140, 340) and dist <= 1650 then
+		if fresh_init and dist >= math.max(off + 120, 260) and dist <= 1650 then
 			if (need_range_check and cast_range > 0 and cast_range < 50000 and dist_to_aim > cast_range + 30)
 				or out_of_opener_range({ "hex", "abyssal", "bloodthorn", "orchid", "eul", "wind_waker", "meteor_hammer", "starforge", "shiva" }, false)
 				or (action_id ~= "sun_strike" and action_id ~= "cataclysm")
@@ -6191,15 +6513,15 @@ function H.try_blink_engage(me, target, tr, action_id, cast_range, dist_to_aim, 
 			end
 		end
 	elseif bm == 2 then
-		local need_wall_blink = (action_id == "ice_wall" and not H.has_quas_scepter(me) and dist > math.max(off + 140, 340))
-		if ((need_range_check and cast_range > 0 and cast_range < 50000 and dist_to_aim > cast_range + 35) or need_wall_blink) and dist >= math.max(off + 120, 320) and dist <= 1180 + math.max(cast_range, 200) then
+		local need_wall_blink = (action_id == "ice_wall" and not H.has_quas_scepter(me) and dist > math.max(off + 140, 420))
+		if ((need_range_check and cast_range > 0 and cast_range < 50000 and dist_to_aim > cast_range + 35) or need_wall_blink) and dist >= math.max(off + 110, 260) and dist <= 1180 + math.max(cast_range, 200) then
 			if action_id == "ice_wall" or action_id == "shiva" or action_id == "veil" or action_id == "crellas_crozier" then
 				local target_hp_pct = Entity.GetHealth(target) / math.max(1, Entity.GetMaxHealth(target))
 				want_blink = (H.count_free_threats_near(me, target, 850) <= 1) or target_hp_pct < 0.45
 			else
 				want_blink = true
 			end
-		elseif fresh_init and dist >= math.max(off + 140, 380) and dist <= 1600 then
+		elseif fresh_init and dist >= math.max(off + 120, 300) and dist <= 1600 then
 			if out_of_opener_range({ "hex", "abyssal", "bloodthorn", "orchid" }, true) then
 				want_blink = true
 			end
@@ -6212,6 +6534,7 @@ function H.try_blink_engage(me, target, tr, action_id, cast_range, dist_to_aim, 
 			state.last_order_at = now
 			state.pending_cast = {
 				id = "blink",
+				started_at = now,
 				ent = b_ent,
 				cd = Ability.GetCooldown(b_ent),
 				until_at = now + 0.30,
@@ -6242,10 +6565,17 @@ function H.tick_combo(me, target, is_cursor, now)
 		state.status_detail = H.action_display_name(state.invoke_q.spell_id)
 		return true
 	end
+	if NPC.IsStunned(me) or NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_HEXED) or NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_NIGHTMARED) then
+		return true
+	end
 	local mp = Entity.GetAbsOrigin(me)
 
 	if state.pending_cast then
 		local pc = state.pending_cast
+		if pc.started_at and now < pc.started_at - 0.1 then
+			state.pending_cast = nil
+			return true
+		end
 		local ent = pc.ent
 		local done = false
 		local is_chan_item = (pc.id == "meteor_hammer" or pc.id == "starforge")
@@ -6356,7 +6686,7 @@ function H.tick_combo(me, target, is_cursor, now)
 			end
 		end
 		if not was_smart and state.wave and not state.wave.dynamic then
-			if fired or (pc.retries or 0) >= 1 then
+			if fired or ((pc.retries or 0) >= 1 and not NPC.IsStunned(me) and not NPC.IsSilenced(me)) then
 				state.wave.idx = state.wave.idx + 1
 				state.wave.retry_idx = nil
 			else
@@ -6434,8 +6764,22 @@ function H.tick_combo(me, target, is_cursor, now)
 						state.wave.idx = state.wave.idx + 1
 					elseif def.target == "enemy" and target and state.enemies[target] and state.enemies[target].dormant then
 						state.wave.idx = state.wave.idx + 1
-					elseif cand == "tornado" and not is_cursor and target and ui.smart_tornado:Get() and state.enemies[target] and (state.enemies[target].invuln or state.enemies[target].out_of_game or state.enemies[target].taunted or (state.enemies[target].hard_lock_end or 0) > now + 0.25 or (state.enemies[target].cyclone_end or 0) > now + 0.05 or (state.enemies[target].landing_end or 0) > now + 0.05) then
-						state.wave.idx = state.wave.idx + 1
+					elseif cand == "sun_strike" and not is_cursor and target and H.should_skip_ss_after_tornado_miss(target, state.enemies[target], now) then
+							state.wave.idx = state.wave.idx + 1
+						elseif cand == "tornado" and not is_cursor and target and ui.smart_tornado:Get() and state.enemies[target] then
+						local tp_t = H.target_pos(target, state.enemies[target])
+						local d_t = tp_t and H.dist2d(mp, tp_t) or 9999
+						if not H.should_cast_slot_tornado(me, target, d_t, state.enemies[target], now) then
+							state.wave.idx = state.wave.idx + 1
+						elseif not ok_inv then
+							state.status_key = "ivp_st_invoke"
+							state.status_detail = H.action_display_name(cand)
+							H.try_attack_or_move(me, target, now)
+							return true
+						else
+							action_id = cand
+							break
+						end
 					elseif not ok_inv then
 						state.status_key = "ivp_st_invoke"
 						state.status_detail = H.action_display_name(cand)
@@ -6446,9 +6790,11 @@ function H.tick_combo(me, target, is_cursor, now)
 						break
 					end
 				else
+					local cand_def = K.ITEMS[cand]
+					local cand_disabled = cand_def and not H.is_hud_item_enabled(cand, cand_def.neutral and "neu_off" or "off") or false
 					local ok, ent, resolved_def = H.can_cast_action(me, cand, true, true)
-					local hud_info = resolved_def or K.ITEMS[cand]
-					local off_disabled = false
+					local hud_info = resolved_def or cand_def
+					local off_disabled = cand_disabled
 					if hud_info then
 						if hud_info.neutral then
 							off_disabled = ui.neutrals_enable:Get() and ui.neutral_off:Get(hud_info.menu) == false
@@ -6508,13 +6854,19 @@ function H.tick_combo(me, target, is_cursor, now)
 		end
 	end
 
-	if action_id ~= "ice_wall" then
-		state.wall_turn = nil
+	if K.ITEMS[action_id] and not H.is_hud_item_enabled(action_id, K.ITEMS[action_id].neutral and "neu_off" or "off") then
+	if not smart_injected and not state.wave.dynamic then
+		state.wave.idx = state.wave.idx + 1
 	end
-	if action_id ~= "sun_strike" then
-		state.ss_turn_wait = nil
-	end
-	local tr = target and state.enemies[target] or nil
+	return true
+end
+if action_id ~= "ice_wall" then
+	state.wall_turn = nil
+end
+if action_id ~= "sun_strike" then
+	state.ss_turn_wait = nil
+end
+local tr = target and state.enemies[target] or nil
 	local aim_pos, aim_vec = H.aim_for_action(me, action_id, target, state.locked_cursor, now)
 	local dist_to_aim = aim_pos and H.dist2d(mp, aim_pos) or 0
 
@@ -6653,7 +7005,7 @@ function H.tick_combo(me, target, is_cursor, now)
 	local need_range_check = (def.target == "enemy" or def.target == "point" or def.target == "wall" or action_id == "shiva" or action_id == "veil" or action_id == "crellas_crozier" or action_id == "jidi_pollen_bag")
 	if action_id == "sun_strike" or action_id == "cataclysm" or action_id == "forge_spirit" or action_id == "ghost_walk" then
 		need_range_check = false
-	elseif action_id == "ice_wall" and not H.has_quas_scepter(me) and dist_to_aim <= 560 then
+	elseif action_id == "ice_wall" and not H.has_quas_scepter(me) and dist_to_aim <= 650 then
 		need_range_check = false
 	end
 	if H.try_blink_engage(me, target, tr, action_id, cast_range, dist_to_aim, need_range_check, is_cursor, now) then
@@ -6679,6 +7031,11 @@ function H.tick_combo(me, target, is_cursor, now)
 		end
 		state.status_key = "ivp_st_cast"
 		state.status_detail = H.action_display_name(action_id)
+		return true
+	end
+
+	if K.SPELLS[action_id] and NPC.IsSilenced(me) then
+		H.try_attack_or_move(me, target, now)
 		return true
 	end
 
@@ -6736,6 +7093,11 @@ function H.tick_combo(me, target, is_cursor, now)
 		state.last_order_at = now
 		state.last_cast_at = now
 		state.last_combo_cast_at = now
+		if action_id == "hex" or action_id == "chaos_meteor" or action_id == "sun_strike" or action_id == "cataclysm" then
+			state.no_tornado_until = math.max(state.no_tornado_until or 0, now + 1.85)
+		elseif action_id == "atos" or action_id == "gleipnir" or action_id == "abyssal" or action_id == "deafening_blast" or action_id == "cold_snap" or action_id == "ice_wall" or action_id == "emp" then
+			state.no_tornado_until = math.max(state.no_tornado_until or 0, now + 0.90)
+		end
 		if (action_id == "atos" or action_id == "gleipnir") and target then
 			state.atos_flight = {
 				target = target,
@@ -6744,6 +7106,7 @@ function H.tick_combo(me, target, is_cursor, now)
 		end
 		state.pending_cast = {
 			id = action_id,
+			started_at = now,
 			ent = ent,
 			cd = cd_before,
 			pos = aim_pos and H.copy_vec(aim_pos) or nil,
@@ -8838,7 +9201,98 @@ function H.ss_safe_around_me(me, now)
 	return true
 end
 
-function H.cast_ss_or_cata(me, is_cata, pos, target, kind, now, allow_invoke)
+function H.ss_in_camera(pos)
+	if not pos then return false end
+	if Humanizer and type(Humanizer.IsInServerCameraBounds) == "function" then
+		return Humanizer.IsInServerCameraBounds(pos) == true
+	end
+	local _, visible = Render.WorldToScreen(pos)
+	return visible == true
+end
+
+function H.ss_client_cam_pos()
+	if Humanizer and type(Humanizer.GetClientCameraPos) == "function" then
+		return Humanizer.GetClientCameraPos()
+	end
+	return nil
+end
+
+function H.ss_cam_dist(a, b)
+	if not a or not b then return 99999 end
+	return H.dist2d(a, b)
+end
+
+function H.ss_move_camera(pos)
+	if not pos then return false end
+	Engine.ExecuteCommand(string.format("dota_camera_set_lookatpos %.1f %.1f", pos.x, pos.y))
+	return true
+end
+
+function H.tick_ss_camera(me, now)
+	local session = state.ss_cam_session
+	local pending = state.ss_cam_pending_cast
+	if pending and session then
+		if H.ss_in_camera(pending.pos) then
+			state.ss_cam_pending_cast = nil
+			pending.tp_fired = H.cast_ss_or_cata(pending.me, pending.is_cata, pending.pos, pending.target, pending.kind, now, pending.allow_invoke, true)
+			if pending.tp_fired then
+				session.cast_at = now
+				session.return_at = now + 1.75 + ui.ss_cam_return_delay:Get()
+			end
+		elseif now - (session.moved_at or now) > 4.5 then
+			state.ss_cam_pending_cast = nil
+			state.ss_cam_session = nil
+		end
+	end
+	if not session then return end
+	local cam = H.ss_client_cam_pos()
+	if session.reached and cam and H.ss_cam_dist(cam, session.target_pos) > 700 then
+		state.ss_cam_pending_cast = nil
+		state.ss_cam_session = nil
+		return
+	end
+	if not session.reached and H.ss_in_camera(session.target_pos) then
+		session.reached = true
+	end
+	if session.cast_at and ui.ss_cam_return:Get() and now >= (session.return_at or 99999) then
+		if session.original_pos then H.ss_move_camera(session.original_pos) end
+		state.ss_cam_session = nil
+		state.ss_cam_pending_cast = nil
+	elseif now - (session.moved_at or now) > 4.5 then
+		state.ss_cam_session = nil
+		state.ss_cam_pending_cast = nil
+	end
+end
+
+function H.cast_ss_or_cata(me, is_cata, pos, target, kind, now, allow_invoke, bypass_cam)
+	if not bypass_cam and not is_cata and kind ~= "manual" and pos and not H.ss_in_camera(pos) then
+		if not ui.ss_cam_move:Get() then
+			if ui.ss_cam_only:Get() then return false end
+		elseif state.ss_cam_session then
+			return false
+		elseif now - (state.ss_cam_last_at or -99) >= ui.ss_cam_cd:Get() then
+			local original = H.ss_client_cam_pos()
+			if H.ss_move_camera(pos) then
+				state.ss_cam_last_at = now
+				state.ss_cam_session = {
+					original_pos = original and H.copy_vec(original) or nil,
+					target_pos = H.copy_vec(pos),
+					moved_at = now,
+					reached = false,
+				}
+				state.ss_cam_pending_cast = {
+					me = me,
+					is_cata = is_cata,
+					pos = H.copy_vec(pos),
+					target = target,
+					kind = kind,
+					allow_invoke = allow_invoke,
+				}
+				return false
+			end
+		end
+		if ui.ss_cam_only:Get() then return false end
+	end
 	local inv, _ = H.is_invoked(me, "invoker_sun_strike")
 	local inv_ab = NPC.GetAbility(me, "invoker_invoke")
 	if not inv and (not allow_invoke or not inv_ab or Ability.GetCooldown(inv_ab) > 0.05) then
@@ -8932,7 +9386,8 @@ function H.tick_auto_ss(me, in_combo, now)
 
 	if in_combo or state.farm_run or state.invoke_q or state.pending_cast then return end
 	if now < state.manual_pause_until or now - (state.ss_last_cast_at or 0) < 0.75 or H.queue_len() >= 3 then return end
-	if H.is_hero_channelling(me) or NPC.IsStunned(me) or NPC.IsSilenced(me) or NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_INVISIBLE) then return end
+	if H.is_hero_channelling(me) or NPC.IsStunned(me) or NPC.IsSilenced(me) then return end
+	if NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_INVISIBLE) and not ui.ss_in_invis:Get() then return end
 	if (state.orb_lv and state.orb_lv.E or 0) <= 0 then return end
 	local ss_ab = NPC.GetAbility(me, "invoker_sun_strike")
 	if not ss_ab or Ability.GetCooldown(ss_ab) > 0.08 then return end
@@ -9328,11 +9783,37 @@ function H.draw_target_ring(me)
 	end
 end
 
+function H.sync_hero_binds(me)
+	local is_invoker = me ~= nil and NPC.GetUnitName(me) == K.HERO_NAME
+	local on = ui.enable:Get()
+	local precast_on = ui.precast_mode:Get() == 1
+	local sig = (is_invoker and 1 or 0) + (on and 2 or 0) + (precast_on and 4 or 0)
+	if state.binds_hero_sig == sig then return end
+	state.binds_hero_sig = sig
+	local binds = {
+		ui.combo_key, ui.cursor_key, ui.precast_key, ui.builder_key,
+		ui.slot_bind_d, ui.bind_self_ghost, ui.bind_self_alacrity, ui.iw_farm_key,
+	}
+	for i = 1, K.MAX_SLOTS do
+		binds[#binds + 1] = ui.slot_binds[i]
+	end
+	for _, id in ipairs(K.BIND_SPELLS) do
+		binds[#binds + 1] = ui.spell_binds[id]
+	end
+	for _, bind in ipairs(binds) do
+		if bind then
+			bind:ShowInBindIsland(is_invoker and on)
+			bind:Disabled(not on or not is_invoker or (bind == ui.precast_key and not precast_on))
+		end
+	end
+end
+
 local script = {}
 
 function script.OnUpdate()
-	if not ui.enable:Get() then return end
 	local me = Heroes.GetLocal()
+	H.sync_hero_binds(me)
+	if not ui.enable:Get() then return end
 	if not me or NPC.GetUnitName(me) ~= K.HERO_NAME then return end
 	H.load_store()
 	if not Entity.IsAlive(me) or GameRules.IsPaused() then return end
@@ -9364,6 +9845,17 @@ function script.OnUpdate()
 	local cursor_down = (not captured) and ui.cursor_key:IsDown()
 	local in_combo = combo_down or cursor_down
 
+	if in_combo and not state.was_in_combo then
+		if not state.invoke_q or not state.invoke_q.is_auto_ss then
+			state.invoke_q = nil
+		end
+		state.quick_wall = nil
+		state.farm_run = nil
+		state.pending_cast = nil
+		state.wave = nil
+		state.combo_ghost_fired = false
+	end
+
 	if in_combo then
 		state.was_in_combo = true
 		if cursor_down then
@@ -9393,6 +9885,7 @@ function script.OnUpdate()
 	end
 
 	H.tick_automation(me, in_combo, now)
+	H.tick_ss_camera(me, now)
 	H.tick_auto_ss(me, in_combo, now)
 	H.tick_ice_wall_farm(me, in_combo, now)
 	H.tick_precast(me, in_combo, now)
@@ -9882,6 +10375,12 @@ end
 
 function script.OnGameEnd()
 	H.reset_combo_run()
+	state.binds_hero_sig = nil
+	state.tornado_missed = nil
+	state.ss_cam_last_at = -99
+	state.ss_cam_session = nil
+	state.ss_cam_pending_cast = nil
+	H.sync_hero_binds(nil)
 	state.enemies = {}
 	state.fog_escapes = {}
 	state.tp_spots = {}
