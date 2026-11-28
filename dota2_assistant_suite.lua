@@ -1,6 +1,6 @@
--- DOTA2 · Assistant Suite 1.9.1-rc1 | Native module settings; no root-entry icon workaround; no suite master.
+-- DOTA2 · Assistant Suite 2.0.4-rc1 | Native module settings; no root-entry icon workaround; no suite master.
 -- Disable all older suite copies and the standalone modules, including forcecookies.lua before loading.
-local NX={version="1.9.1-rc1",name="DOTA2 · Assistant Suite",pages={},modules={},errors={},controls={},lang="en"}
+local NX={version="2.0.4-rc1",name="DOTA2 · Assistant Suite",pages={},modules={},errors={},controls={},lang="en"}
 local HOST_MENU,HOST_INPUT=Menu,Input
 local BC=Enum.ButtonCode
 local CFG="nexus_suite_v1"
@@ -174,7 +174,8 @@ NX.nativeImagePaths={
  heroes={"panorama/images/heroes/icons/npc_dota_hero_invoker_png.vtex_c"},
  equipment={"~/items_square/berserkers_sabatons_png.png","panorama/images/items/berserkers_sabatons_png.vtex_c","~/items_square/armlet_png.png","panorama/images/items/armlet_png.vtex_c"},
  courier={"panorama/images/items/gem_png.vtex_c"},
- cursor={"~/items_square/force_staff_png.png","panorama/images/items/force_staff_png.vtex_c"}
+ cursor={"~/items_square/force_staff_png.png","panorama/images/items/force_staff_png.vtex_c"},
+ units={"~/items_square/manta_png.png","panorama/images/items/manta_png.vtex_c"}
 }
 NX.nativeImageCache={}
 function NX.gameImage(id)
@@ -188,16 +189,15 @@ function NX.gameImage(id)
  NX.nativeImageCache[id]={path=paths[1]};return nil,paths[1]
 end
 local function getEntry(id)
- local key=id=="forge" and "icewall" or id
+ local key=id
  if NX.entries[key] then NX.entries[id]=NX.entries[key];return NX.entries[key] end
- local names={icewall={"Hero List","Invoker","heroes"},armlet={"Item List","Armlet & Sabatons","equipment"},courier={"Courier List","Courier Gem","courier"},cursor={"Item List","Cursor Cast","cursor"}}
+ local names={icewall={"Hero List","Invoker","heroes"},armlet={"Item List","Armlet & Sabatons","equipment"},courier={"Courier List","Courier Gem","courier"},cursor={"Item List","Cursor Cast","cursor"},units={"Unit List","Unit Controller","units"}}
  local n=assert(names[key],"unknown module category")
  local entry=assert(HOST_MENU.Create(NX.name,n[1],n[2]),"Native sidebar entry creation failed")
  NX.entries[key]=entry;NX.entries[id]=entry;NX.sections[n[3]=="cursor" and "equipment" or n[3]]=safe(entry.Parent,entry)
  local _,path=NX.gameImage(n[3]);entry:Image(path)
  return entry
 end
-local forgeMain={Enable=true,["Summon and Push Lane"]=true,["Release Spirit Control"]=true,["Toggle Follow / Push"]=true,["Show Spirit Status"]=true,Debug=true}
 local function nativeGroup(c)
  local parent=c.parent
  if parent.nativeGroup then return parent.nativeGroup end
@@ -215,13 +215,11 @@ local function nativeGroup(c)
   else tab="Ice Wall Tools";group="Debug Tools";side="Left"
    if c.label=="Export All Spots" or c.label=="Exported Spots (Ctrl+A, Ctrl+C)" then group="Spot Export";side="Right" end
   end
- elseif id=="forge" then
-  if forgeMain[c.label] then tab="Main Settings";group="Forge Spirit";side="Right"
-  else tab="Forge Logs";group="Forge Debug Logs";side="Left" end
- elseif id=="courier" then tab="Main Settings";group="Settings";side="Left"
+ elseif id=="units" then
+  tab=c.group=="Logs" and "Logs" or "Main Settings";group=c.group=="Logs" and "Unit Controller Logs" or "Unit Controller";side="Left" elseif id=="courier" then tab="Main Settings";group="Settings";side="Left"
  elseif id=="cursor" then tab="Main Settings";group="Cast toward Cursor";side="Left" end
  assert(tab and group,"Unknown native layout route: "..tostring(id))
- local entry=getEntry(id);local entryKey=(id=="forge") and "icewall" or id
+ local entry=getEntry(id);local entryKey=id
  local tabKey=entryKey.."/"..tab
  if not NX.tabs[tabKey] then NX.tabs[tabKey]=entry:Create(tab) end
  local key=tabKey.."/"..group
@@ -233,8 +231,7 @@ local function nativeGroup(c)
  return NX.groups[key]
 end
 local legacyLogLabels={
- icewall={["Export Debug Log"]=true,["Previous Log Page"]=true,["Next Log Page"]=true,["Exported Log (Ctrl+A, Ctrl+C)"]=true},
- forge={["Copy All Debug Log"]=true,["Export Debug Log"]=true,["Log Page / Copy Instructions"]=true,["Exported Log"]=true,["Previous Log Page"]=true,["Next Log Page"]=true}
+ icewall={["Export Debug Log"]=true,["Previous Log Page"]=true,["Next Log Page"]=true,["Exported Log (Ctrl+A, Ctrl+C)"]=true}
 }
 function NX.mount(c)
  if legacyLogLabels[c.page.id] and legacyLogLabels[c.page.id][c.label] then c.legacyLog=true;return end
@@ -2704,9 +2701,17 @@ end
 function SpotIcons.syncSwitch(debug)
     local index=ui.target:Get()
     local point=index and index>0 and spots[index] or nil
-    SpotIcons.visible(ui.spotEnabled,debug and point~=nil)
-    SpotIcons.visible(ui.route,debug and point~=nil)
+    SpotIcons.visible(ui.spotEnabled,true)
+    SpotIcons.visible(ui.route,true)
+    ui.spotEnabled:Disabled(not debug or point==nil)
+    ui.route:Disabled(not debug or point==nil)
     if not point then SpotIcons.editing=nil; return end
+    if not debug then
+        -- Read-only means no writes to saved spots, even if a stale native value arrives.
+        SpotIcons.editing=point
+        ui.spotEnabled:Set(point.enabled~=false);ui.route:Set(point.route or 0)
+        return
+    end
     if SpotIcons.editing~=point then
         SpotIcons.editing=point; ui.spotEnabled:Set(point.enabled~=false);ui.route:Set(point.route or 0)
     elseif not active() and not diagActive() and (point.enabled~=false)~=(ui.spotEnabled:Get()==true) then
@@ -2938,8 +2943,22 @@ function script.OnKeyEvent(data)
     end
     return false
 end
+function SpotIcons.syncTools()
+    local debug=ui.debug:Get()
+    for _,widget in ipairs(debugWidgets) do SpotIcons.visible(widget,true);widget:Disabled(not debug) end
+    SpotIcons.syncSwitch(debug)
+    SpotIcons.visible(ui.toolAction,true);SpotIcons.visible(ui.toolRun,true)
+    local advanced=debug and ui.more:Get()
+    ui.toolAction:Disabled(not advanced);ui.toolRun:Disabled(not advanced)
+    SpotIcons.visible(ui.logPrev,true);SpotIcons.visible(ui.logNext,true)
+    local paged=debug and #Diagnostics.pages>1
+    ui.logPrev:Disabled(not paged);ui.logNext:Disabled(not paged)
+end
 loadPoints()
 refreshTargets()
+SpotIcons.syncTools()
+ui.debug:SetCallback(function() SpotIcons.syncTools() end)
+ui.more:SetCallback(function() SpotIcons.syncTools() end)
 Diagnostics.emit("LOADED","version=3.27 spots="..#spots.." "..storageStatus)
 local function update()
     local iconRequest=SpotIcons.request; SpotIcons.request=nil
@@ -2963,12 +2982,7 @@ local function update()
     mouseHeld=mouse
     local debug=ui.debug:Get()
     local action=pendingAction; pendingAction=nil
-    for _,widget in ipairs(debugWidgets) do SpotIcons.visible(widget,debug) end
-    SpotIcons.syncSwitch(debug)
-    local advanced=debug and ui.more:Get()
-    SpotIcons.visible(ui.toolAction,advanced);SpotIcons.visible(ui.toolRun,advanced)
-    local paged=debug and #Diagnostics.pages>1
-    SpotIcons.visible(ui.logPrev,paged);SpotIcons.visible(ui.logNext,paged)
+    SpotIcons.syncTools()
     -- Logs must remain exportable when the master switch is off or the hero is dead.
     if debug and (action=="log_export" or action=="log_prev" or action=="log_next") then
         managePoints(action,nil); return
@@ -3566,25 +3580,26 @@ return script
 end)
 
 
--- ================== EMBEDDED FORGE ==================
-NX.add("forge","Forge Spirit","One summon. Two ways to command.","v1.36",function(Menu,Input)
--- Forge Spirit Lane Assist v1.36: PUSH / FOLLOW only.
--- Standalone, one-shot summon, no hero/camera/cursor movement.
+-- ================== EMBEDDED UNITS ==================
+NX.add("units","Unit Controller","Push through gate towers and the Ancient. Selected-unit tasks.","v2.0.4",function(Menu,Input)
+-- Unit Controller v2.0.4: explicit selected-unit PUSH / SCOUT assignments only.
+-- Only assigned units are managed. Takeover removes the complete control record.
 local script={}
-local tab=Menu.Create("Heroes","Hero List","Invoker","Forge Spirit Lane Assist")
+local tab=Menu.Create("Scripts","Scripts","Unit Controller","Main Settings")
 local main=tab:Create("Main")
 local ui={}
 ui.enable=main:Switch("Enable",true)
-ui.key=main:Bind("Summon and Push Lane",Enum.ButtonCode.KEY_NONE)
-ui.stop=main:Bind("Release Spirit Control",Enum.ButtonCode.KEY_NONE)
-ui.mode=main:Bind("Toggle Follow / Push",Enum.ButtonCode.KEY_NONE)
-ui.status=main:Switch("Show Spirit Status",true)
+ui.push=main:Bind("Assign Push to Selected Units",Enum.ButtonCode.KEY_NONE)
+ui.push:ToolTip("Assign only eligible owned units currently selected. Choose the nearest lane for each selected unit. Does not summon anything. Assigned units are deselected; other selected units are preserved.")
+ui.scout=main:Bind("Assign Scout to Selected Units",Enum.ButtonCode.KEY_NONE)
+ui.scout:ToolTip("Assign only eligible owned units currently selected. Scout off-lane around the hero, without attacking. Assigned units are deselected; other selected units are preserved.")
+ui.status=main:Switch("Show Unit Status",true)
 ui.debug=main:Switch("Debug",false)
 local F={}
 local S={released=false,units={},paths={},towers={},buildings={},nextScan=0,nextThink=0,logs={},
-    creepIntent={},healthHistory={},message="Ready: PUSH / FOLLOW",sending=false}
-local C={heroLeash=1000,escortDistance=600,scoutRadius=2500,scoutLaneMargin=400,scan=0.20,think=0.10,waveNear=1300,heroDanger=900,
-    manualPause=4,orderMin=0.35,moveRefresh=1.5,attackRefresh=2,tag="forge_lane_v136"}
+    creepIntent={},healthHistory={},message="Ready: select units, assign Push or Scout",sending=false}
+local C={scoutRadius=2500,scoutLaneMargin=400,scan=0.20,think=0.10,waveNear=1300,heroDanger=900,
+    orderMin=0.35,moveRefresh=1.5,attackRefresh=2,tag="unit_controller_v204"}
 function F.call(fn,...)
     if type(fn)~="function" then return nil end
     local ok,a,b=pcall(fn,...);if ok then return a,b end
@@ -3593,20 +3608,20 @@ end
 function F.now() return GameRules.GetGameTime() end
 
 function F.log(tag,text)
-    local row=string.format("[Forge Lane] %.2f %s %s",F.now(),tag,tostring(text or ""))
+    local row=string.format("[Unit Controller] %.2f %s %s",F.now(),tag,tostring(text or ""))
     S.logs[#S.logs+1]=row;if #S.logs>160 then table.remove(S.logs,1) end
     if ui.debug:Get() and Log and Log.Write then pcall(Log.Write,row) end
 end
-main:Button("Copy All Debug Log",function() F.exportLog();F.copyAllLog() end)
-main:Button("Export Debug Log",function() F.exportLog();F.copyAllLog() end)
-ui.logPage=main:Input("Log Page / Copy Instructions","Click Copy All Debug Log")
-ui.logText=main:Input("Exported Log","")
-main:Button("Previous Log Page",function() F.showLogPage(-1) end)
-main:Button("Next Log Page",function() F.showLogPage(1) end)
+local logs=tab:Create("Logs")
+logs:Button("Export Debug Log",function() F.exportLog() end)
+ui.logPage=logs:Input("Log Page / Copy Instructions","Click Export Debug Log")
+ui.logText=logs:Input("Exported Log","")
+logs:Button("Previous Log Page",function() F.showLogPage(-1) end)
+logs:Button("Next Log Page",function() F.showLogPage(1) end)
 function F.showLogPage(delta)
     if not S.logPages then S.message="Click Export Debug Log first";return end
     S.logPage=math.max(1,math.min(#S.logPages,(S.logPage or 1)+(delta or 0)))
-    local text=string.format("FORGE_LOG v1.36 PAGE %03d/%03d | ",S.logPage,#S.logPages)..S.logPages[S.logPage]
+    local text=string.format("UNIT_LOG v2.0.4 PAGE %03d/%03d | ",S.logPage,#S.logPages)..S.logPages[S.logPage]
     ui.logText:Set(text)
     local ok=ui.logText:Get()==text
     ui.logPage:Set(string.format("Page %d/%d | Ctrl+A, Ctrl+C%s",S.logPage,#S.logPages,ok and "" or " | WARNING: field truncated"))
@@ -3614,81 +3629,26 @@ function F.showLogPage(delta)
 end
 
 function F.exportLog()
-    local rows={"FORGE_LOG_BEGIN v1.36",string.format("time=%.3f enabled=%s released=%s",F.now(),tostring(ui.enable:Get()),tostring(S.released)),"status="..S.message}
+    local rows={"UNIT_LOG_BEGIN v2.0.4",string.format("time=%.3f enabled=%s released=%s",F.now(),tostring(ui.enable:Get()),tostring(S.released)),"status="..S.message}
     for e,u in pairs(S.units) do
         local pos=F.call(Entity.GetAbsOrigin,e)
-        rows[#rows+1]=string.format("UNIT id=%s role=%s mode=%s xyz=%s status=%s target=%s followGoal=%s",
-            tostring(F.call(Entity.GetIndex,e)),u.role,tostring(u.mode),pos and string.format("%.1f,%.1f,%.1f",pos.x,pos.y,pos.z) or "nil",tostring(u.status),
-            tostring(u.order and u.order.target and F.call(Entity.GetIndex,u.order.target)),u.followGoal and string.format("%.1f,%.1f",u.followGoal.x,u.followGoal.y) or "nil")
+        rows[#rows+1]=string.format("UNIT id=%s role=%s mode=%s xyz=%s status=%s target=%s scoutGoal=%s",
+            tostring(F.call(Entity.GetIndex,e)),tostring(u.role),tostring(u.mode),pos and string.format("%.1f,%.1f,%.1f",pos.x,pos.y,pos.z) or "nil",tostring(u.status),
+            tostring(u.order and u.order.target and F.call(Entity.GetIndex,u.order.target)),u.scoutGoal and string.format("%.1f,%.1f",u.scoutGoal.x,u.scoutGoal.y) or "nil")
     end
     for _,row in ipairs(S.logs) do rows[#rows+1]=row end
-    rows[#rows+1]="FORGE_LOG_END"
+    rows[#rows+1]="UNIT_LOG_END"
     local full=table.concat(rows," || "):gsub("[\r\n]"," ")
     S.logSnapshot=full;S.logPage=1
     local size=math.max(64,#full)
     repeat
         S.logPages={};for i=1,#full,size do S.logPages[#S.logPages+1]=full:sub(i,i+size-1) end
-        local text=string.format("FORGE_LOG v1.36 PAGE %03d/%03d | ",1,#S.logPages)..S.logPages[1]
+        local text=string.format("UNIT_LOG v2.0.4 PAGE %03d/%03d | ",1,#S.logPages)..S.logPages[1]
         ui.logText:Set(text)
         if ui.logText:Get()==text or size<=64 then break end
         size=math.max(64,math.floor(size/2))
     until false
     F.showLogPage(0)
-end
-
-function F.jsQuote(text)
-    return '"'..text:gsub('[%z\1-\31\\"]',function(c)
-        if c=='"' then return '\\"' end
-        if c=='\\' then return '\\\\' end
-        return string.format('\\u%04x',string.byte(c))
-    end)..'"'
-end
-
-function F.copyAllLog()
-    local full=S.logSnapshot
-    if not full then return end
-    if not Engine or type(Engine.RunScript)~="function" then
-        S.message="Copy failed: Engine.RunScript unavailable";ui.logPage:Set(S.message);return
-    end
-    local js="(function(){var text="..F.jsQuote(full)..[[;
-        var root=$.GetContextPanel();
-        var status=root.FindChildTraverse('ForgeLaneClipboardStatus');
-        if(!status){status=$.CreatePanel('Label',root,'ForgeLaneClipboardStatus');status.visible=false;}
-        try {
-            $.DispatchEvent('CopyStringToClipboard',text,'Forge Spirit Log');
-            status.text='REQUESTED';
-            var entry=$.CreatePanel('TextEntry',root,'');
-            entry.visible=false;entry.maxchars=text.length+1;
-            $.DispatchEvent('TextEntryInsertFromClipboard',entry);
-            $.Schedule(0.05,function(){
-                if(entry.text===text)status.text='VERIFIED';
-                entry.DeleteAsync(0);
-            });
-        }catch(e){status.text='ERROR: '+String(e);}
-    })();]]
-    local hud=Panorama and F.call(Panorama.GetPanelByName,"Hud",false)
-    local ok,result=pcall(Engine.RunScript,js,hud or "Dashboard")
-    if not ok or result~=true then
-        S.message="Copy failed: Panorama script was not executed"
-    else
-        S.copyPending=true;S.copyRequestedAt=F.now()
-        S.message="Full log copy requested; paste with Ctrl+V"
-    end
-    ui.logPage:Set(S.message)
-end
-
-function F.copyStatus()
-    if not S.copyPending then return end
-    local panel=Panorama and F.call(Panorama.GetPanelByName,"ForgeLaneClipboardStatus",false)
-    local text=panel and F.call(panel.GetText,panel)
-    if text=="VERIFIED" then
-        S.message="All log copied (clipboard read-back verified)";S.copyPending=nil
-    elseif text and text:find("ERROR:",1,true)==1 then
-        S.message="Copy failed: "..text;S.copyPending=nil
-    elseif F.now()-(S.copyRequestedAt or 0)>1 then
-        S.message="Copy event sent; clipboard read-back unavailable. Try Ctrl+V";S.copyPending=nil
-    else return end
-    ui.logPage:Set(S.message)
 end
 
 function F.copy(p) return Vector(p.x,p.y,p.z or 0) end
@@ -3702,23 +3662,6 @@ function F.alive(e) return e and F.call(Entity.IsAlive,e)==true end
 function F.visible(e)
     if F.call(Entity.IsDormant,e)==true then return false end
     return F.call(NPC.IsVisible,e)~=false
-end
-
-function F.hero()
-    local h=Heroes.GetLocal()
-    if F.alive(h) and F.name(h)=="npc_dota_hero_invoker" then return h end
-end
-
-function F.owned(e,h,pid)
-    if not F.alive(e) or F.name(e)~="npc_dota_invoker_forged_spirit" then return false end
-    if Entity.GetTeamNum(e)~=Entity.GetTeamNum(h) then return false end
-    local control=F.call(Entity.IsControllableByPlayer,e,pid)
-    if control==nil then control=F.call(NPC.IsControllableByPlayer,e,pid) end
-    if control==false then return false end
-    local owner=F.call(NPC.GetOwnerNPC,e) or F.call(Entity.GetOwner,e)
-    -- Require positive ownership evidence; team alone must not capture another Invoker's spirits.
-    return owner==h or (owner and F.call(Entity.GetOwner,owner)==h) or
-        (pid~=nil and F.call(Entity.RecursiveGetOwner,e)==Players.GetLocal() and control==true)
 end
 
 function F.ground(p)
@@ -3801,8 +3744,9 @@ function F.offscreen(pos)
 end
 
 function F.order(u,kind,goal,target,now,urgent)
-    if not F.alive(u.ent) or (u.pauseUntil or 0)>now then return false end
-    if u.role=="follow" and u.followTask=="scout" and
+    local hero=Heroes.GetLocal();local player=Players.GetLocal();local pid=player and F.call(Player.GetPlayerID,player)
+    if not ui.enable:Get() or not F.owned(u.ent,hero,pid) or not F.canAutomate(u,now) then return false end
+    if u.role~="push" and
         (kind==Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_MOVE or kind==Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_TARGET) then return false end
     local pos=Entity.GetAbsOrigin(u.ent)
     local off=F.offscreen(pos) -- unit off camera => force_minimap, with no camera change
@@ -3831,69 +3775,7 @@ end
 
 function F.move(u,p,now,urgent) return F.order(u,Enum.UnitOrder.DOTA_UNIT_ORDER_MOVE_TO_POSITION,p,nil,now,urgent) end
 
-function F.release()
-    S.units={};S.pending=nil;S.discovery=nil;S.session=nil;S.released=true
-    S.creepIntent={};S.healthHistory={};S.followMotion=nil;S.scoutVisits={};S.scoutJunctions={}
-    S.message="Spirit control released (no STOP orders)";F.log("RELEASE","manual release")
-end
-
-function F.learned(ab) return ab and (F.call(Ability.GetLevel,ab) or 0)>0 end
-
-function F.ready(ab,h) return F.learned(ab) and F.call(Ability.IsCastable,ab,NPC.GetMana(h))==true end
-
-function F.start(h,now)
-    S.released=false
-    if S.pending then S.message="Summon already in progress";return end
-    if F.call(NPC.IsStunned,h) or F.call(NPC.IsSilenced,h) or F.call(NPC.IsChannellingAbility,h) then
-        S.message="Cannot summon in current hero state";return
-    end
-    local player=Players.GetLocal();if not player then return end
-    F.paths()
-    local ab=NPC.GetAbility(h,"invoker_forge_spirit")
-    if ab and (F.call(Ability.GetCooldown,ab) or 0)>0.05 then S.message="Forge Spirit is on cooldown";return end
-    local old={};local pid=F.call(Player.GetPlayerID,player)
-    for _,e in pairs(F.call(NPCs.GetAll) or {}) do if F.owned(e,h,pid) then old[e]=true end end
-    S.pending={hero=h,at=now,step=1,next=now,before=old,pid=pid,cast=false,new={}}
-    S.message="Invoking Forge Spirit";F.log("SUMMON_BEGIN","one-shot Exort Exort Quas Invoke")
-end
-
-function F.summon(now)
-    local p=S.pending;if not p then return end
-    local h=F.hero()
-    if h~=p.hero or Input.IsInputCaptured() or F.call(NPC.IsStunned,h) or F.call(NPC.IsSilenced,h) or F.call(NPC.IsChannellingAbility,h) then
-        S.pending=nil;S.message="Summon cancelled: hero/input unavailable";return
-    end
-    if now-p.at>6 then S.pending=nil;S.message="Summon timeout; no automatic retry";F.log("SUMMON_TIMEOUT",S.message);return end
-    local ab=NPC.GetAbility(h,"invoker_forge_spirit")
-    if p.cast then return end -- new spirit discovery below confirms the summon
-    if F.learned(ab) and F.call(Ability.IsHidden,ab)==false then
-        if not F.ready(ab,h) then S.pending=nil;S.message="Forge Spirit unavailable (mana/cooldown)";return end
-        S.sending=true
-        local ok,result=pcall(Ability.CastNoTarget,ab,false,true,false,C.tag)
-        S.sending=false
-        if not ok or result==false then S.pending=nil;S.message="Summon order failed";return end
-        p.cast=true;p.castAt=now;S.message="Waiting for newly summoned spirits"
-        F.log("SUMMON_ORDER","submitted, waiting for new owned units");return
-    end
-    if now<p.next then return end
-    if p.step>4 then
-        if now-p.next>1 then S.pending=nil;S.message="Invoke not confirmed; stopped" end
-        return
-    end
-    local ex=NPC.GetAbility(h,"invoker_exort");local q=NPC.GetAbility(h,"invoker_quas");local inv=NPC.GetAbility(h,"invoker_invoke")
-    if not F.learned(ex) or not F.learned(q) or not F.ready(inv,h) then
-        S.pending=nil;S.message="Need learned Exort/Quas and ready Invoke";return
-    end
-    local cast=p.step<=2 and ex or (p.step==3 and q or inv)
-    S.sending=true
-    local ok,result=pcall(Ability.CastNoTarget,cast,false,true,false,C.tag)
-    S.sending=false
-    if not ok or result==false then S.pending=nil;S.message="Orb/Invoke order failed";return end
-    p.step=p.step+1;p.next=now+0.08
-end
-
 function F.holdFire(u,now,reason)
-    if (u.pauseUntil or 0)>now or (S.manualPauses and (S.manualPauses[u.ent] or 0)>now) then return end
     if (u.lastHoldAt or -10)>now-0.10 then return end
     local attacking=F.call(NPC.IsAttacking,u.ent)==true
     local hold=u.order and u.order.kind==Enum.UnitOrder.DOTA_UNIT_ORDER_HOLD_POSITION
@@ -3905,18 +3787,6 @@ function F.holdFire(u,now,reason)
     if reason then u.status=reason end
 end
 
-function F.adopt(e,lane,session,team,role)
-    local u=S.units[e] or {ent=e}
-    u.lane=lane;u.session=session;u.status="Joining lane";u.dir=team==2 and 1 or -1;u.screenOnly=nil;u.role=role or "push"
-    u.pauseUntil=math.max(u.pauseUntil or 0,S.manualPauses and S.manualPauses[e] or 0)
-    S.units[e]=u
-    if not u.summonQuas then
-        local q=F.call(NPC.GetAbility,Heroes.GetLocal(),"invoker_quas")
-        u.summonQuas=F.call(Ability.GetLevel,q)
-    end
-
-end
-
 function F.scan(now)
     local h=Heroes.GetLocal();local player=Players.GetLocal()
     if not h or not player then return end
@@ -3926,18 +3796,9 @@ function F.scan(now)
     for _,e in pairs(list) do
         if F.alive(e) then
             local name=F.name(e);local et=Entity.GetTeamNum(e)
-            if not S.released and F.owned(e,h,pid) and not S.units[e] then
-                local lane=F.nearestLane(Entity.GetAbsOrigin(e))
-                F.adopt(e,lane,0,team,"follow")
-                S.units[e].status="Following hero"
-            end
-            if F.owned(e,h,pid) and S.pending and S.pending.cast and not S.pending.before[e] then
-                S.pending.new[e]=true
-                S.pending.firstSeen=S.pending.firstSeen or now
-            end
             if F.visible(e) then
                 local pos=Entity.GetAbsOrigin(e)
-                if F.call(NPC.IsLaneCreep,e)==true then
+                if F.call(NPC.IsLaneCreep,e)==true and not S.units[e] then
                     local target=et==team and w.allies or (et~=4 and w.enemies or nil)
                     if target then target[#target+1]={ent=e,pos=pos} end
                 elseif F.call(NPC.IsHero,e)==true and et~=team and et~=4 and F.call(NPC.IsIllusion,e)~=true then
@@ -3966,34 +3827,6 @@ function F.scan(now)
         end
     end
     S.world=w
-    local p=S.pending
-    if p and p.firstSeen and now-p.firstSeen>=0.25 then
-        local sumX,sumY,n=0,0,0
-        for e in pairs(p.new) do
-            if F.owned(e,h,pid) then local pos=Entity.GetAbsOrigin(e);sumX=sumX+pos.x;sumY=sumY+pos.y;n=n+1 end
-        end
-        if n>0 then
-            local lane=F.nearestLane(Vector(sumX/n,sumY/n,0))
-            S.session=(S.session or 0)+1
-            for e in pairs(p.new) do
-                if F.owned(e,h,pid) then
-                    F.adopt(e,lane,S.session,team)
-                end
-            end
-            -- Brief late-spawn grace joins a second spirit to the same lane.
-            S.discovery={before=p.before,untilAt=now+1.5,lane=lane,session=S.session}
-            S.pending=nil;S.message="Spirits pushing lane "..lane
-            F.log("SUMMON_CONFIRMED","count="..n.." lane="..lane.." source="..S.pathSource)
-        end
-    end
-    local d=S.discovery
-    if d and now<=d.untilAt then
-        for _,e in pairs(list) do
-            if not d.before[e] and not S.units[e] and F.owned(e,h,pid) then
-                F.adopt(e,d.lane,d.session,team)
-            end
-        end
-    elseif d then S.discovery=nil end
 end
 
 function F.towerRadius(t) return math.max(700,F.call(NPC.GetAttackRange,t.ent) or 700)+150 end
@@ -4060,14 +3893,43 @@ function F.towerAlliedCreep(t,w)
     return best
 end
 
+function F.isAncient(e)
+    local name=F.name(e)
+    return name=="npc_dota_goodguys_fort" or name=="npc_dota_badguys_fort"
+end
+function F.isCoreTower(e)
+    local name=F.name(e)
+    return name=="npc_dota_goodguys_tower4" or name=="npc_dota_badguys_tower4"
+end
+function F.isBaseObjective(e) return F.isAncient(e) or F.isCoreTower(e) end
 function F.isSiegeBuilding(e)
-    return F.call(NPC.IsTower,e)==true or F.call(NPC.IsBarracks,e)==true
+    return F.call(NPC.IsTower,e)==true or F.call(NPC.IsBarracks,e)==true or F.isBaseObjective(e)
+end
+function F.ancientGuarded(e,w)
+    if not F.isAncient(e) then return false end
+    -- Do not send futile Ancient attacks while either observed gate tower lives,
+    -- even if a host's modifier-state report is delayed or unavailable.
+    for _,list in ipairs({w.buildings or {},w.towers or {}}) do
+        for _,b in ipairs(list) do
+            if F.isCoreTower(b.ent) and F.alive(b.ent) and Entity.GetTeamNum(b.ent)~=w.team
+                and Entity.GetTeamNum(b.ent)~=4 and F.dist(b.pos,Entity.GetAbsOrigin(e))<2200 then return true end
+        end
+    end
+    return false
+end
+function F.atEnemyLaneEnd(u,pos)
+    local path=u.lane and S.paths[u.lane]
+    if not path then return false end
+    local endpoint=u.dir==1 and path.pts[#path.pts] or path.pts[1]
+    local progress=F.project(path,pos)
+    local remaining=u.dir==1 and path.length-progress or progress
+    return remaining<=900 and F.dist(pos,endpoint)<=1800
 end
 
 function F.buildingAttackable(e,w)
     if not F.alive(e) or not F.visible(e) or not F.isSiegeBuilding(e) then return false end
     local team=F.call(Entity.GetTeamNum,e)
-    if team==w.team or team==4 then return false end
+    if team==w.team or team==4 or F.ancientGuarded(e,w) then return false end
     local states=Enum.ModifierState or {}
     for _,key in ipairs({"MODIFIER_STATE_INVULNERABLE","MODIFIER_STATE_ATTACK_IMMUNE","MODIFIER_STATE_OUT_OF_GAME"}) do
         if states[key]~=nil and F.call(NPC.HasState,e,states[key])==true then return false end
@@ -4104,6 +3966,7 @@ function F.pushTowerTarget(u,w)
     if u.role~="push" then return end
     local now=F.now();local pos=Entity.GetAbsOrigin(u.ent);local best,score
     local nearbyWave=F.pushNearbyWave(u,w)
+    local laneEnd=F.atEnemyLaneEnd(u,pos)
     local seen={}
     for _,list in ipairs({w.buildings or {},w.towers or {}}) do
         for _,b in ipairs(list) do
@@ -4111,8 +3974,10 @@ function F.pushTowerTarget(u,w)
                 seen[b.ent]=true
                 local distance=F.dist(pos,b.pos)
                 local rejected=u.siegeRejected and (u.siegeRejected[b.ent] or 0)>now
-                if distance<=2000 and not rejected and F.buildingAttackable(b.ent,w)
-                    and (not nearbyWave or F.siegeFollowsWave(u,b,w,now)) then
+                local core=F.isBaseObjective(b.ent)
+                local seekRange=core and laneEnd and 4500 or 2000
+                if distance<=seekRange and not rejected and F.buildingAttackable(b.ent,w)
+                    and (core or not nearbyWave or F.siegeFollowsWave(u,b,w,now)) then
                     -- Keep an active objective rather than oscillating between adjacent racks.
                     local value=distance-(u.siegeObjective==b.ent and 350 or 0)
                     if not score or value<score then best,score=b,value end
@@ -4212,7 +4077,7 @@ function F.pushSiege(u,w,now,b,danger)
             F.rejectSiege(u,b,now,"approach blocked or timed out");return false
         end
         local changed=u.mode~="siegeApproach" or not u.order or F.dist(u.order.goal,goal)>90
-        u.mode="siegeApproach";u.status=not level and "Push: climb to building high ground" or "Push: approach tower / barracks"
+        u.mode="siegeApproach";u.status=not level and "Push: climb to building high ground" or "Push: approach enemy structure"
         u.siegeResetPending=nil
         F.move(u,goal,now,changed);return true
     end
@@ -4233,7 +4098,7 @@ function F.pushSiege(u,w,now,b,danger)
         end
     end
     local changed=resume or u.mode~="siege" or not u.order or u.order.target~=b.ent
-    u.mode="siege";u.status=danger and "Push: FULL SIEGE (ignore enemy hero)" or "Push: tower / barracks priority"
+    u.mode="siege";u.status=danger and "Push: FULL SIEGE (ignore enemy hero)" or "Push: enemy structure priority"
     F.order(u,Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_TARGET,b.pos,b.ent,now,changed)
     return true
 end
@@ -4372,11 +4237,11 @@ end
 function F.think(u,w,now)
     -- PUSH never retires merely for low health; discard legacy withdrawal state.
     u.retired=nil;u.safeGoal=nil
-    if (u.pauseUntil or 0)>now then u.status="Manual control";return end
     local pos=Entity.GetAbsOrigin(u.ent);local path=S.paths[u.lane]
     local danger
     for _,e in ipairs(w.heroes) do if F.dist(pos,e.pos)<C.heroDanger then danger=e.pos;break end end
-    -- A reachable tower/barracks takes precedence over hero/creep/tower retreat.
+    -- Reachable towers, barracks and the Ancient take siege priority.
+    -- Base objectives bypass lane-wave holding so a cleared lane continues inward.
     local building=F.pushTowerTarget(u,w)
     local clearTarget=building and not F.pushNearbyWave(u,w) and F.pushEnemyWave(u,w) or nil
     if clearTarget then
@@ -4716,8 +4581,8 @@ function F.pushEnemyWave(u,w)
 end
 -- Documented Entity forward-position/rotation APIs; movement delta is a fallback
 -- and takes priority while walking, so scouts lead the actual travel direction.
-function F.followDirection(hero,now)
-    local pos=Entity.GetAbsOrigin(hero);local previous=S.followMotion
+function F.scoutHeading(hero,now)
+    local pos=Entity.GetAbsOrigin(hero);local previous=S.scoutMotion
     local dx,dy
     if previous and now>previous.at and now-previous.at<=0.5 then
         local distance=F.dist(pos,previous.pos)
@@ -4735,10 +4600,10 @@ function F.followDirection(hero,now)
     end
     dx=dx or (previous and previous.dx) or (Entity.GetTeamNum(hero)==2 and 0.7071 or -0.7071)
     dy=dy or (previous and previous.dy) or dx
-    S.followMotion={pos=F.copy(pos),at=now,dx=dx,dy=dy}
+    S.scoutMotion={pos=F.copy(pos),at=now,dx=dx,dy=dy}
     return dx,dy
 end
-function F.followGoalSafe(u,goal,w)
+function F.scoutGoalSafe(u,goal,w)
     if GridNav and F.call(GridNav.IsTraversable,goal)==false then return false end
     if F.unsafe(goal,w) or F.crossTower(Entity.GetAbsOrigin(u.ent),goal,w,true) then return false end
     for _,v in ipairs(w.heroes) do if F.dist(goal,v.pos)<450 then return false end end
@@ -4862,7 +4727,7 @@ function F.scoutFallbackGoal(u,w,dx,dy)
             local a=i*math.pi/6
             local goal=F.ground(Vector(hp.x+(dx*math.cos(a)-dy*math.sin(a))*radius,
                 hp.y+(dy*math.cos(a)+dx*math.sin(a))*radius,hp.z))
-            if F.scoutOffLane(goal,w) and F.followGoalSafe(u,goal,w) and F.scoutReachable(u,goal,w) then return goal end
+            if F.scoutOffLane(goal,w) and F.scoutGoalSafe(u,goal,w) and F.scoutReachable(u,goal,w) then return goal end
         end
     end
 end
@@ -4885,7 +4750,7 @@ function F.pickScoutGoal(u,w,now,dx,dy,index,count)
         if seen[fineKey] or hpDistance>C.scoutRadius-30 or hpDistance<650 then return end
         seen[fineKey]=true
         local key=F.scoutCell(goal)
-        if u.scoutRejected[key] or not F.scoutOffLane(goal,w) or not F.followGoalSafe(u,goal,w) then return end
+        if u.scoutRejected[key] or not F.scoutOffLane(goal,w) or not F.scoutGoalSafe(u,goal,w) then return end
         local visited=S.scoutVisits[key]
         local fog,known=F.scoutFogScore(goal)
         local branches=F.scoutJunction(goal,now)
@@ -4897,7 +4762,7 @@ function F.pickScoutGoal(u,w,now,dx,dy,index,count)
         local score=fog*1000+highBonus+(junction and 450 or 0)+hpDistance*0.15-F.dist(pos,goal)*0.025
             -(visited and math.max(0,90-(now-visited))*10 or 0)
         for _,other in pairs(S.units) do
-            if other~=u and other.followTask=="scout" and other.followGoal and F.dist(goal,other.followGoal)<650 then score=score-600 end
+            if other~=u and other.role=="scout" and other.scoutGoal and F.dist(goal,other.scoutGoal)<650 then score=score-600 end
         end
         candidates[#candidates+1]={goal=goal,score=score,fog=fog,known=known,branches=branches,junction=junction,
             elevated=elevated,height=height,drop=drop,laneDistance=F.scoutLaneDistance(goal,w)}
@@ -4919,55 +4784,8 @@ function F.pickScoutGoal(u,w,now,dx,dy,index,count)
         if F.scoutReachable(u,row.goal,w) then return row.goal,row end
     end
 end
-function F.followFormation(w,now)
-    local group={}
-    for e,u in pairs(S.units) do if u.role=="follow" and F.alive(e) then group[#group+1]=u end end
-    table.sort(group,function(a,b) return (F.call(Entity.GetIndex,a.ent) or 0)<(F.call(Entity.GetIndex,b.ent) or 0) end)
-    if not F.alive(w.hero) then for _,u in ipairs(group) do u.followGoal=nil end;return end
-    local hp=Entity.GetAbsOrigin(w.hero);local dx,dy=F.followDirection(w.hero,now)
-    for i,u in ipairs(group) do
-        u.followSlot=i
-        local task=i==1 and "escort" or "scout"
-        if u.followTask~=task then
-            u.followTask=task;u.followGoal=nil;u.scoutAnchor=nil;u.scoutStep=0;u.scoutArrivedAt=nil;u.scoutReplan=true
-        end
-        if task=="escort" then
-            local goal
-            for _,scale in ipairs({1,0.75,0.5,0.25}) do
-                local candidate=F.ground(Vector(hp.x+dx*C.escortDistance*scale,hp.y+dy*C.escortDistance*scale,hp.z))
-                if F.followGoalSafe(u,candidate,w) then goal=candidate;break end
-            end
-            u.followGoal=goal or F.ground(F.copy(hp))
-        elseif (u.pauseUntil or 0)<=now then
-            local count=#group-1
-            local replan=u.scoutReplan or not u.followGoal or not u.scoutAnchor
-                or F.dist(hp,u.scoutAnchor)>450 or u.scoutCount~=count
-                or (u.scoutArrivedAt and now-u.scoutArrivedAt>=(u.scoutWatchSeconds or 3))
-                or now>=(u.scoutExpires or 0)
-            if not replan and now>=(u.scoutSafetyAt or 0) then
-                u.scoutSafetyAt=now+0.5
-                replan=not F.followGoalSafe(u,u.followGoal,w) or F.dist(u.followGoal,hp)>C.scoutRadius
-                    or (not u.scoutNoGoal and not F.scoutOffLane(u.followGoal,w))
-            end
-            if replan then
-                local goal,info=F.pickScoutGoal(u,w,now,dx,dy,i-1,count)
-                u.scoutGoalInfo=info
-                u.scoutWatchSeconds=info and info.elevated and (info.junction and 7 or 5) or (info and info.junction and 6 or 3)
-                u.scoutStep=(u.scoutStep or 0)+1;u.scoutCount=count
-                u.scoutAnchor=F.copy(hp);u.scoutArrivedAt=nil;u.scoutReplan=nil
-                u.scoutExpires=now+(goal and 20 or 2);u.scoutSafetyAt=now+0.5
-                if not goal then goal=F.scoutFallbackGoal(u,w,dx,dy) end
-                u.scoutNoGoal=goal==nil
-                u.followGoal=goal or F.copy(Entity.GetAbsOrigin(u.ent))
-                u.scoutProgressPos=F.copy(Entity.GetAbsOrigin(u.ent));u.scoutProgressAt=now
-                F.log("SCOUT_WAYPOINT",string.format("unit=%s range=%.0f slot=%d/%d step=%d",tostring(F.call(Entity.GetIndex,u.ent)),F.dist(hp,u.followGoal),i-1,count,u.scoutStep))
-                F.log("SCOUT_VISION",string.format("unit=%s fogWeight=%s visibilitySamples=%s roadBranches=%s watchSeconds=%s elevated=%s groundZ=%s laneDistance=%s",tostring(F.call(Entity.GetIndex,u.ent)),tostring(info and info.fog),tostring(info and info.known),tostring(info and info.branches),tostring(u.scoutWatchSeconds),tostring(info and info.elevated),tostring(info and info.height),tostring(info and info.laneDistance)))
-            end
-        end
-    end
-end
 function F.scoutThink(u,w,now,attackAnimation)
-    local pos=Entity.GetAbsOrigin(u.ent);local goal=u.followGoal
+    local pos=Entity.GetAbsOrigin(u.ent);local goal=u.scoutGoal
     -- Animation may precede IsAttacking updating on the client.
     if attackAnimation and (not goal or not F.alive(w.hero) or F.dist(pos,goal)<=120) then
         if now-(u.scoutCancelAt or -10)>=0.15 then
@@ -5011,77 +4829,6 @@ function F.scoutThink(u,w,now,attackAnimation)
         F.move(u,goal,now,changed or cancel)
     end
 end
-function F.followThink(u,w,now)
-    if (u.pauseUntil or 0)>now then u.status="Follow: manual control";return end
-    local pos=Entity.GetAbsOrigin(u.ent)
-    local attacking=F.call(NPC.IsAttacking,u.ent)==true
-    if not F.alive(w.hero) or not u.followGoal then
-        if u.followTask=="scout" then F.scoutThink(u,w,now);return end
-        u.status="Follow: waiting for hero; attacks allowed"
-        if not attacking and (not u.order or u.order.kind~=Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_MOVE) then
-            F.order(u,Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_MOVE,pos,nil,now,true)
-        end
-        return
-    end
-    local hp=Entity.GetAbsOrigin(w.hero);local heroDistance=F.dist(pos,hp)
-    local scout=u.followTask=="scout"
-    local leash=scout and C.scoutRadius or C.heroLeash
-    if heroDistance>leash then u.followReturning=true end
-    if u.followReturning and heroDistance<=(scout and C.scoutRadius-300 or C.escortDistance+100) then u.followReturning=nil end
-    if u.followReturning then
-        -- Recall overrides chasing only outside the hero-centered patrol leash.
-        local radius=scout and 1750 or C.escortDistance
-        local length=math.max(1,heroDistance)
-        local goal
-        for _,r in ipairs({radius,radius*0.6,200}) do
-            local candidate=F.ground(Vector(hp.x+(pos.x-hp.x)/length*r,hp.y+(pos.y-hp.y)/length*r,hp.z))
-            if F.followGoalSafe(u,candidate,w) then goal=candidate;break end
-        end
-        goal=goal or F.ground(F.copy(hp))
-        local urgent=u.mode~="followReturn" or now-(u.lastFollowUrgent or -10)>=0.5
-        if urgent then u.lastFollowUrgent=now end
-        u.mode="followReturn";u.status=scout and "Scout: return inside hero2500" or "Escort: catch up with hero"
-        F.move(u,goal,now,urgent);return
-    end
-    if scout then F.scoutThink(u,w,now);return end
-    -- The escort still fights normally; only scouts have a no-attack role.
-    if attacking then
-        u.status="Escort: fighting near hero";return
-    end
-    local mode="escortFollow"
-    local changed=u.mode~=mode
-    u.mode=mode;u.status="Escort: ahead of hero600"
-    -- Attack-move permits normal acquisition and fighting along the route.
-    -- At an unchanged endpoint do not refresh orders into repeated windup resets.
-    local old=u.order
-    local needs=changed or not old or old.kind~=Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_MOVE
-        or F.dist(old.goal,u.followGoal)>110
-    if needs then F.order(u,Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_MOVE,u.followGoal,nil,now,changed) end
-end
-function F.toggleMode(now)
-    S.released=false
-    if #S.paths==0 then F.paths() end
-    F.scan(now)
-    local anyPush=false;local sx,sy,n=0,0,0
-    for e,u in pairs(S.units) do
-        anyPush=anyPush or u.role=="push"
-        local pos=Entity.GetAbsOrigin(e);sx=sx+pos.x;sy=sy+pos.y;n=n+1
-    end
-    local role=anyPush and "follow" or "push"
-    local lane=n>0 and F.nearestLane(Vector(sx/n,sy/n,0)) or 2
-    for _,u in pairs(S.units) do
-        F.clearLaneCover(u);F.clearSiege(u)
-        u.coverRejected=nil;u.pushCoverActive=nil;u.pushCoverWaitUntil=nil
-        u.towerEvade=nil;u.towerThreat=nil;u.towerResetPending=nil;u.towerResetCount=nil;u.towerResetAt=nil
-        u.fleeUntil=nil;u.threat=nil;u.siegeRejected=nil;u.followGoal=nil;u.followTask=nil;u.followReturning=nil;u.scoutReplan=nil
-        u.pushWindupUntil=nil;u.pushNextAttackAt=nil;u.order=nil;u.mode=nil
-        u.role=role;u.lane=lane;u.status=role=="push" and "Pushing lane" or "Following hero"
-        local kind=role=="follow" and Enum.UnitOrder.DOTA_UNIT_ORDER_MOVE_TO_POSITION or Enum.UnitOrder.DOTA_UNIT_ORDER_HOLD_POSITION
-        F.order(u,kind,Entity.GetAbsOrigin(u.ent),nil,now,true)
-    end
-    S.message=role=="push" and "All spirits: PUSH" or "All spirits: FOLLOW (escort + scouts2500)"
-    F.log("MODE",S.message)
-end
 function F.projectile(data)
     if not ui.enable:Get() or S.released or not data or not data.isAttack or not data.source or not data.target then return end
     local now=F.now();F.recordTowerAggro(data.source,data.target,now)
@@ -5122,8 +4869,8 @@ function script.OnUnitAnimation(data)
     if not ui.enable:Get() or S.released or not data or not data.unit or not F.isAttackAnimation(data) then return end
     F.creepAnimation(data)
     local own=S.units[data.unit];local now=F.now()
-    if not own or (own.pauseUntil or 0)>now or Input.IsInputCaptured() then return end
-    if own.role=="follow" and own.followTask=="scout" then
+    if not own or Input.IsInputCaptured() then return end
+    if own.role=="scout" then
         if S.world then F.scoutThink(own,S.world,now,true) end
     elseif own.role=="push" and now>=(own.pushNextAttackAt or 0)-0.08 then
         local point=math.max(0.03,tonumber(data.castpoint) or F.attackPoint(own.ent) or 0.3)
@@ -5131,61 +4878,12 @@ function script.OnUnitAnimation(data)
         own.pushNextAttackAt=now+math.max(point,F.call(NPC.GetSecondsPerAttack,own.ent,false) or 1.35)
     end
 end
-function F.manual(data)
-    if S.sending or not data or data.identifier==C.tag then return end
-    local list={}
-    if S.units[data.npc] then list[1]=data.npc
-    elseif type(data.npc)=="table" then for _,e in pairs(data.npc) do if S.units[e] then list[#list+1]=e end end end
-    if data.npc==nil then
-        local player=data.player or Players.GetLocal()
-        for _,e in pairs((player and F.call(Player.GetSelectedUnits,player)) or {}) do if S.units[e] then list[#list+1]=e end end
-    end
-    for _,e in ipairs(list) do
-        local u=S.units[e];F.clearLaneCover(u);F.clearSiege(u)
-        u.coverRejected=nil;u.pushCoverActive=nil;u.pushCoverWaitUntil=nil
-        u.towerEvade=nil;u.towerThreat=nil;u.towerResetPending=nil;u.towerResetCount=nil;u.towerResetAt=nil
-        u.pauseUntil=F.now()+C.manualPause;u.order=nil;u.mode=nil
-        S.manualPauses=S.manualPauses or {};S.manualPauses[e]=u.pauseUntil
-    end
-end
 function script.OnPrepareUnitOrders(data) pcall(F.manual,data);return true end
 function script.OnAddUnitOrder(data) pcall(F.manual,data);return true end
-function F.reset()
-    S.units={};S.manualPauses={};S.creepIntent={};S.healthHistory={};S.followMotion=nil;S.scoutVisits={};S.scoutJunctions={}
-    S.pending=nil;S.discovery=nil;S.world=nil;S.paths={};S.towers={};S.buildings={};S.livePaths=nil;S.fallback=nil
-    S.nextScan=0;S.nextThink=0;S.session=nil;S.released=false;S.message="Ready: PUSH / FOLLOW"
-end
-function script.OnGameEnd() F.reset() end
-function F.update()
-    if not Engine.IsInGame() then F.reset();return end
-    if not ui.enable:Get() then if S.pending or next(S.units) then F.release() end;return end
-    local now=F.now()
-    if F.call(ui.stop.IsPressed,ui.stop)==true then F.release();return end
-    if F.call(ui.mode.IsPressed,ui.mode)==true and not Input.IsInputCaptured() then F.toggleMode(now) end
-    if F.call(ui.key.IsPressed,ui.key)==true and not Input.IsInputCaptured() then
-        local hero=F.hero();if hero then if not NX.heroBusy() then F.start(hero,now) else S.message="Ice Wall route active; press summon again after completion" end else S.message="A living Invoker is required" end
-    end
-    if not NX.heroBusy() then F.summon(now) end
-    if S.released and not S.pending then return end
-    if #S.paths==0 then F.paths() end
-    if now>=S.nextScan then S.nextScan=now+C.scan;F.scan(now) end
-    if not S.world or Input.IsInputCaptured() then return end
-    F.observeLaneHealth(S.world,now)
-    if now<S.nextThink then return end
-    S.nextThink=now+C.think
-    local hero=Heroes.GetLocal();local player=Players.GetLocal();local pid=player and F.call(Player.GetPlayerID,player)
-    F.followFormation(S.world,now)
-    for e,u in pairs(S.units) do
-        if not hero or not F.owned(e,hero,pid) then S.units[e]=nil
-        elseif u.role=="follow" then F.followThink(u,S.world,now)
-        else F.think(u,S.world,now) end
-    end
-end
 function script.OnUpdate()
-    pcall(F.copyStatus)
     local ok,err=pcall(F.update)
     if not ok then
-        S.sending=false;S.pending=nil;S.units={};S.discovery=nil;S.released=true
+        S.sending=false;F.reset();ui.enable:Set(false)
         S.message="Runtime error: "..tostring(err);F.log("ERROR",S.message)
     end
 end
@@ -5199,7 +4897,7 @@ function script.OnDraw()
                     local pos=Entity.GetAbsOrigin(e);local offset=F.call(NPC.GetHealthBarOffset,e) or 150
                     local screen,visible=Render.WorldToScreen(Vector(pos.x,pos.y,pos.z+offset+35))
                     if screen and visible then
-                        local text=(u.role=="push" and "PUSH" or (u.followTask=="scout" and "FOLLOW | SCOUT" or "FOLLOW | ESCORT"))..((u.pauseUntil or 0)>F.now() and " | MANUAL" or "")
+                        local text=(u.role=="push" and "PUSH" or "SCOUT")
                         local size=F.call(Render.TextSize,F.font,13,text);local x=screen.x-(size and size.x/2 or #text*3.2)
                         Render.Text(F.font,13,text,Vec2(x+1,screen.y+1),Color(0,0,0,220))
                         Render.Text(F.font,13,text,Vec2(x,screen.y),u.role=="push" and Color(255,195,100,245) or Color(111,214,111,245))
@@ -5208,14 +4906,235 @@ function script.OnDraw()
             end
         end
         if ui.debug:Get() then
-            Render.Text(F.font,10,"Forge Lane v1.36 | "..S.message,Vec2(25,210),Color(111,214,111,240))
+            Render.Text(F.font,10,"Unit Controller v2.0.4 | "..S.message,Vec2(25,210),Color(111,214,111,240))
             local y=224
-            for _,u in pairs(S.units) do Render.Text(F.font,10,u.role.." | "..u.status,Vec2(25,y),Color(235,235,235,230));y=y+12 end
+            for _,u in pairs(S.units) do Render.Text(F.font,10,tostring(u.role).." | "..u.status,Vec2(25,y),Color(235,235,235,230));y=y+12 end
         end
     end)
 end
+-- Generic lifecycle/assignment logic. Push and off-lane scout helpers are retained.
+function F.hero()
+    local h=Heroes.GetLocal()
+    if h and F.call(Entity.IsNPC,h)==true then return h end
+end
+function F.owned(e,h,pid)
+    if not e or e==h or not h or not F.alive(e) or F.call(Entity.IsNPC,e)~=true then return false end
+    if F.call(Entity.IsDormant,e)==true or Entity.GetTeamNum(e)~=Entity.GetTeamNum(h) then return false end
+    local name=F.name(e):lower()
+    if F.call(NPC.IsCourier,e)==true or F.call(NPC.IsWard,e)==true or F.call(NPC.IsStructure,e)==true
+        or F.call(NPC.IsBuilding,e)==true or F.call(NPC.IsWaitingToSpawn,e)==true then return false end
+    if F.call(NPC.IsMeepoClone,e)==true or F.call(NPC.HasModifier,e,"modifier_arc_warden_tempest_double")==true then return false end
+    for _,part in ipairs({"courier","observer_ward","sentry_ward","serpent_ward","healing_ward","plague_ward","death_ward","nether_ward","tombstone","techies_land_mine","techies_stasis_trap","techies_remote_mine"}) do
+        if name:find(part,1,true) then return false end
+    end
+    local illusion=F.call(NPC.IsIllusion,e)==true
+    if (F.call(NPC.IsHero,e)==true or F.call(Entity.IsHero,e)==true) and not illusion then return false end
+    local controllable=F.call(Entity.IsControllableByPlayer,e,pid)
+    if controllable==nil then controllable=F.call(NPC.IsControllableByPlayer,e,pid) end
+    if controllable~=true then return false end
+    -- A shared-control ally is not ours. Require positive ownership in addition
+    -- to controllability; missing evidence fails closed.
+    local player=Players.GetLocal();local owner=e;local seen={}
+    for _=1,8 do
+        if not owner or seen[owner] then break end;seen[owner]=true
+        owner=F.call(NPC.GetOwnerNPC,owner) or F.call(Entity.GetOwner,owner)
+        if owner==h or (player and owner==player) then return true end
+    end
+    local root=F.call(Entity.RecursiveGetOwner,e)
+    return root==h or (player~=nil and root==player)
+end
+function F.newRecord(e,role,now)
+    if role~="push" and role~="scout" then return end
+    local h=Heroes.GetLocal();local team=Entity.GetTeamNum(h)
+    if #S.paths==0 then F.paths() end
+    local u={ent=e,role=role,lane=F.nearestLane(Entity.GetAbsOrigin(e)),dir=team==2 and 1 or -1,
+        status=role=="push" and "Pushing lane" or "Scouting"}
+    if F.name(e)=="npc_dota_invoker_forged_spirit" then
+        local q=F.call(NPC.GetAbility,h,"invoker_quas");u.summonQuas=q and F.call(Ability.GetLevel,q)
+    end
+    if role=="scout" then u.scoutReplan=true;u.scoutStep=0 end
+    S.units[e]=u;return u
+end
+function F.resolveEntity(v)
+    if type(v)=="number" then return F.call(Entity.Get,v) end
+    return v
+end
+function F.selected()
+    local p=Players.GetLocal();local selected=p and F.call(Player.GetSelectedUnits,p)
+    return type(selected)=="table" and selected or {}
+end
+function F.deselectAssigned(player,snapshot,assigned)
+    -- The documented API has clear/add selection, not per-unit removal.
+    -- Work from a copied snapshot: ClearSelectedUnits may mutate its source table.
+    local retained={};local seen={}
+    for _,v in ipairs(snapshot) do
+        local e=F.resolveEntity(v)
+        if not assigned[e] and not seen[e] then
+            if not e or F.call(Entity.IsNPC,e)~=true then
+                F.log("SELECTION_WARNING","Cannot resolve retained selection; selection unchanged")
+                return false
+            end
+            seen[e]=true;retained[#retained+1]=e
+        end
+    end
+    if type(Player.ClearSelectedUnits)~="function" or (#retained>0 and type(Player.AddSelectedUnit)~="function") then
+        F.log("SELECTION_WARNING","Required selection API unavailable; task assigned but selection unchanged")
+        return false
+    end
+    local ok,result=pcall(Player.ClearSelectedUnits,player)
+    if not ok or result==false then F.log("SELECTION_WARNING","Clear selection failed: "..tostring(result));return false end
+    local complete=true
+    for _,e in ipairs(retained) do
+        local added,value=pcall(Player.AddSelectedUnit,player,e)
+        if not added or value==false then complete=false;F.log("SELECTION_WARNING","Restore selection failed: "..tostring(value)) end
+    end
+    return complete
+end
+function F.assignSelected(role,now)
+    if role~="push" and role~="scout" then return end
+    if F.call(Input.IsInputCaptured)==true then return end
+    local h=F.hero();local p=Players.GetLocal();local pid=p and F.call(Player.GetPlayerID,p)
+    if not h or not p then return end
+    local count=0;local seen={};local snapshot={}
+    for _,v in ipairs(F.selected()) do snapshot[#snapshot+1]=v end
+    for _,v in ipairs(snapshot) do
+        local e=F.resolveEntity(v)
+        if not seen[e] and F.owned(e,h,pid) then
+            seen[e]=true;F.newRecord(e,role,now);count=count+1
+            F.log("ASSIGN",tostring(F.call(Entity.GetIndex,e)).." "..role)
+        end
+    end
+    if count>0 then F.deselectAssigned(p,snapshot,seen) end
+    S.message=count>0 and string.format("%d selected units: %s",count,role:upper()) or "No eligible owned units selected"
+end
+function F.release(e,reason)
+    if not S.units[e] then return false end
+    S.units[e]=nil
+    if next(S.units)==nil then F.reset() end
+    S.message="Unit control released"
+    F.log("RELEASE",tostring(F.call(Entity.GetIndex,e)).." "..tostring(reason or "takeover"))
+    return true
+end
+function F.manual(data)
+    if not ui.enable:Get() or S.sending or not data then return end
+    if data.identifier==C.tag then return end
+    local player=Players.GetLocal();if data.player and data.player~=player then return end
+    local U=Enum.UnitOrder
+    local acts={U.DOTA_UNIT_ORDER_MOVE_TO_POSITION,U.DOTA_UNIT_ORDER_MOVE_TO_TARGET,U.DOTA_UNIT_ORDER_ATTACK_MOVE,
+        U.DOTA_UNIT_ORDER_ATTACK_TARGET,U.DOTA_UNIT_ORDER_STOP,U.DOTA_UNIT_ORDER_HOLD_POSITION,
+        U.DOTA_UNIT_ORDER_CAST_POSITION,U.DOTA_UNIT_ORDER_CAST_TARGET,U.DOTA_UNIT_ORDER_CAST_TARGET_TREE,
+        U.DOTA_UNIT_ORDER_CAST_NO_TARGET,U.DOTA_UNIT_ORDER_CAST_TOGGLE,U.DOTA_UNIT_ORDER_CAST_TOGGLE_AUTO}
+    local actionable=false;for _,k in pairs(acts) do if k~=nil and data.order==k then actionable=true;break end end
+    if not actionable then return end
+    local I=Enum.PlayerOrderIssuer
+    if I.DOTA_ORDER_ISSUER_HERO_ONLY~=nil and data.orderIssuer==I.DOTA_ORDER_ISSUER_HERO_ONLY then return end
+    local list={};local npc=F.resolveEntity(data.npc)
+    if npc and F.call(Entity.IsNPC,npc)==true then list[1]=npc
+    elseif type(data.npc)=="table" then list=data.npc
+    elseif data.npc==nil and data.orderIssuer~=I.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY then list=F.selected() end
+    -- A hero-only spell in a mixed selection must not clear unrelated tasks.
+    local caster=data.ability and (F.call(Entity.GetOwner,data.ability) or F.call(NPC.GetOwnerNPC,data.ability))
+    local h=F.hero();local pid=player and F.call(Player.GetPlayerID,player);local now=F.now();local seen={}
+    for _,v in pairs(list) do
+        local e=F.resolveEntity(v)
+        if not seen[e] and S.units[e] and (not caster or caster==e) and F.owned(e,h,pid) then
+            seen[e]=true
+            -- Relinquish ownership of automation entirely: no idle record,
+            -- timed resumption, STOP or replacement order. Other controllers may act.
+            F.release(e,data.identifier and data.identifier~="" and "external script takeover" or "manual takeover")
+        end
+    end
+end
+function F.canAutomate(u,now)
+    return u~=nil and S.units[u.ent]==u and (u.role=="push" or u.role=="scout") and F.alive(u.ent)
+        and F.call(NPC.IsChannellingAbility,u.ent)~=true
+        and F.call(NPC.HasModifier,u.ent,"modifier_teleporting")~=true
+end
+function F.scoutFormation(w,now)
+    local group={}
+    for e,u in pairs(S.units) do if u.role=="scout" and F.alive(e) then group[#group+1]=u end end
+    table.sort(group,function(a,b) return (F.call(Entity.GetIndex,a.ent) or 0)<(F.call(Entity.GetIndex,b.ent) or 0) end)
+    if not F.alive(w.hero) then for _,u in ipairs(group) do u.scoutGoal=nil end;return end
+    local hp=Entity.GetAbsOrigin(w.hero);local dx,dy=F.scoutHeading(w.hero,now)
+    for i,u in ipairs(group) do
+        if F.canAutomate(u,now) then
+            local count=#group
+            local replan=u.scoutReplan or not u.scoutGoal or not u.scoutAnchor
+                or F.dist(hp,u.scoutAnchor)>450 or u.scoutCount~=count
+                or (u.scoutArrivedAt and now-u.scoutArrivedAt>=(u.scoutWatchSeconds or 3))
+                or now>=(u.scoutExpires or 0)
+            if not replan and now>=(u.scoutSafetyAt or 0) then
+                u.scoutSafetyAt=now+0.5
+                replan=not F.scoutGoalSafe(u,u.scoutGoal,w) or F.dist(u.scoutGoal,hp)>C.scoutRadius
+                    or (not u.scoutNoGoal and not F.scoutOffLane(u.scoutGoal,w))
+            end
+            if replan then
+                local goal,info=F.pickScoutGoal(u,w,now,dx,dy,i,count)
+                u.scoutGoalInfo=info;u.scoutWatchSeconds=info and info.elevated and (info.junction and 7 or 5) or (info and info.junction and 6 or 3)
+                u.scoutStep=(u.scoutStep or 0)+1;u.scoutCount=count;u.scoutAnchor=F.copy(hp)
+                u.scoutArrivedAt=nil;u.scoutReplan=nil;u.scoutExpires=now+(goal and 20 or 2);u.scoutSafetyAt=now+0.5
+                if not goal then goal=F.scoutFallbackGoal(u,w,dx,dy) end
+                u.scoutNoGoal=goal==nil;u.scoutGoal=goal or F.copy(Entity.GetAbsOrigin(u.ent))
+                u.scoutProgressPos=F.copy(Entity.GetAbsOrigin(u.ent));u.scoutProgressAt=now
+                F.log("SCOUT_WAYPOINT",tostring(F.call(Entity.GetIndex,u.ent)).." radius="..F.dist(hp,u.scoutGoal))
+            end
+        end
+    end
+end
+function F.scoutUpdate(u,w,now)
+    if not F.canAutomate(u,now) then return end
+    if u.role~="scout" then return end
+    local hp=F.alive(w.hero) and Entity.GetAbsOrigin(w.hero)
+    local pos=Entity.GetAbsOrigin(u.ent)
+    if hp and F.dist(pos,hp)>C.scoutRadius+100 then
+        u.scoutReplan=true
+        local dx,dy=pos.x-hp.x,pos.y-hp.y;local d=math.max(1,math.sqrt(dx*dx+dy*dy))
+        local goal=F.ground(Vector(hp.x+dx/d*1800,hp.y+dy/d*1800,hp.z))
+        if F.scoutGoalSafe(u,goal,w) then u.status="Scout: return inside hero2500";F.move(u,goal,now,false) end
+        return
+    end
+    F.scoutThink(u,w,now)
+end
+function F.reset()
+    S.units={};S.creepIntent={};S.healthHistory={};S.scoutMotion=nil;S.scoutVisits={};S.scoutJunctions={}
+    S.world=nil;S.paths={};S.towers={};S.buildings={};S.livePaths=nil;S.fallback=nil
+    S.nextScan=0;S.nextThink=0;S.released=false;S.hero=nil;S.message="Ready: select units, assign Push or Scout"
+end
+function F.update()
+    if not Engine.IsInGame() then F.reset();return end
+    if not ui.enable:Get() then
+        if next(S.units) then F.reset() end
+        return
+    end
+    local h=F.hero();local player=Players.GetLocal();if not h or not player then return end
+    if S.hero and S.hero~=h then F.reset() end;S.hero=h
+    local now=F.now();local pid=F.call(Player.GetPlayerID,player)
+    for e in pairs(S.units) do if not F.owned(e,h,pid) then S.units[e]=nil end end
+    if F.call(Input.IsInputCaptured)==true then return end
+    local push=F.call(ui.push.IsPressed,ui.push)==true
+    local scout=F.call(ui.scout.IsPressed,ui.scout)==true
+    if push~=scout then F.assignSelected(push and "push" or "scout",now) end
+    -- No task means no ownership of automation, discovery, planning or orders.
+    if next(S.units)==nil then S.world=nil;return end
+    if #S.paths==0 then F.paths() end
+    if now>=S.nextScan or not S.world then S.nextScan=now+C.scan;F.scan(now) end
+    if not S.world then return end
+    F.observeLaneHealth(S.world,now)
+    if now<S.nextThink then return end;S.nextThink=now+C.think
+    F.scoutFormation(S.world,now)
+    for _,u in pairs(S.units) do
+        if F.canAutomate(u,now) then
+            if u.role=="push" then F.think(u,S.world,now)
+            elseif u.role=="scout" then F.scoutUpdate(u,S.world,now) end
+        end
+    end
+end
+function script.OnEntityDestroy(e) S.units[e]=nil end
+ui.enable:SetCallback(function() if not ui.enable:Get() then F.reset() end end)
+script.__unitController={F=F,S=S,C=C,ui=ui} -- internal inspection, not an extra UI
+
+script.__nexusStatus=function() return S.message end
 script.__nexusLogSnapshot=function() F.exportLog();return S.logSnapshot end
-script.__nexusStatus=function() return tostring(S.message or "Ready") end
 return script
 
 end)
@@ -5338,7 +5257,8 @@ NX.sidebar={selected=read("sidebar_selected","heroes"),enabled={},drawn=false,ar
 NX.categoryDefs={
  {id="heroes",label="Heroes",entry="icewall",section="Hero List",fallback="H"},
  {id="equipment",label="Items",entry="armlet",section="Item List",fallback="I"},
- {id="courier",label="Courier",entry="courier",section="Courier List",fallback="C"}
+ {id="courier",label="Courier",entry="courier",section="Courier List",fallback="C"},
+ {id="units",label="Units",entry="units",section="Unit List",fallback="U"}
 }
 local function definition(id)
  for i,c in ipairs(NX.categoryDefs) do if c.id==id then return c,i end end
@@ -5512,7 +5432,7 @@ function NX.sidebarKey(data)
  NX.clickSidebarCategory(NX.categoryDefs[index].id);f.eatMouse=true;return false
 end
 function NX.initializeSidebar()
- NX.sidebarDefaultTabs={heroes=NX.tabs["icewall/Main Settings"],equipment=NX.tabs["armlet/Main Settings"],courier=NX.tabs["courier/Main Settings"]}
+ NX.sidebarDefaultTabs={heroes=NX.tabs["icewall/Main Settings"],equipment=NX.tabs["armlet/Main Settings"],courier=NX.tabs["courier/Main Settings"],units=NX.tabs["units/Main Settings"]}
  NX.loadSidebarImages();NX.detectSidebarFiltering();NX.applySidebarFilters()
  local root=safe(NX.entries.icewall.Parent,NX.entries.icewall);root=root and safe(root.Parent,root)
  NX.rootNative=root
@@ -5534,10 +5454,10 @@ end
 -- One native Invoker log export surface; legacy module log controls stay in memory.
 function NX.initializeInvokerLogs()
  local tab=NX.entries.icewall:Create("Logs");NX.tabs["icewall/Logs"]=tab
- local group=tab:Create("Ice Wall + Forge Spirit",Enum.GroupSide.Left)
+ local group=tab:Create("Ice Wall Assist",Enum.GroupSide.Left)
  local L={pages={},page=1};NX.invokerLogs=L
  local function show(delta)
-  if #L.pages==0 then L.status:Set("Click Export Combined Log first");return end
+  if #L.pages==0 then L.status:Set("Click Export Ice Wall Log first");return end
   L.page=math.max(1,math.min(#L.pages,L.page+(delta or 0)))
   local text=string.format("INVOKER_LOG PAGE %d/%d | ",L.page,#L.pages)..L.pages[L.page]
   L.text:Set(text)
@@ -5557,7 +5477,7 @@ function NX.initializeInvokerLogs()
  function L.export()
   local rows={"INVOKER_LOG_BEGIN suite="..NX.version}
   for _,page in ipairs(NX.modules) do
-   if page.id=="icewall" or page.id=="forge" then
+   if page.id=="icewall" then
     rows[#rows+1]="--- "..page.title.." ---"
     local ok,text=pcall(page.module.__nexusLogSnapshot)
     rows[#rows+1]=ok and tostring(text) or ("SNAPSHOT_ERROR: "..tostring(text))
@@ -5580,8 +5500,8 @@ function NX.initializeInvokerLogs()
   until false
   L.page=1;show(0)
  end
- group:Button("Export Combined Log",function() local ok,err=pcall(L.export);if not ok then L.status:Set("Export failed: "..tostring(err));NX.error(nil,"invoker-log-export",err) end end)
- L.status=group:Input("Log Page / Copy Instructions","Click Export Combined Log")
+ group:Button("Export Ice Wall Log",function() local ok,err=pcall(L.export);if not ok then L.status:Set("Export failed: "..tostring(err));NX.error(nil,"invoker-log-export",err) end end)
+ L.status=group:Input("Log Page / Copy Instructions","Click Export Ice Wall Log")
  L.text=group:Input("Exported Invoker Log (Ctrl+A, Ctrl+C)","")
  group:Button("Previous Log Page",function() show(-1) end)
  group:Button("Next Log Page",function() show(1) end)
@@ -5622,6 +5542,6 @@ NX.refreshLanguage()
 NX.initializeInvokerLogs()
 NX.initializeSidebar()
 NX.initializedAll=(#NX.modules==5) -- Initialization safety only; not a user master switch.
-safe(Log and Log.Write,"[DOTA2 Assistant Suite] 1.9.1-rc1 initialized: "..#NX.modules.."/5 modules, "..#NX.controls.." module settings/actions; unified Invoker logs; Cursor Cast supports Caduceus; no suite master. Sidebar mode="..NX.sidebar.mode..".")
+safe(Log and Log.Write,"[DOTA2 Assistant Suite] 2.0.4-rc1 initialized: "..#NX.modules.."/5 modules, "..#NX.controls.." module settings/actions; generic Unit Controller; Ice Wall logs; Cursor Cast supports Caduceus; no suite master. Sidebar mode="..NX.sidebar.mode..".")
 script.__nexus=NX
 return script
