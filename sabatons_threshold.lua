@@ -1,5 +1,14 @@
+-- Armlet & Sabatons Auto Toggle v3.2 (automatic low-HP activation).
+-- Keep only one copy loaded. Status messages do not depend on Cycle Log.
+local SUPPORT_BUILD = "ArmletSabatons-v3.2"
+local function supportLog(message)
+    if Log and Log.Write then pcall(Log.Write, "[" .. SUPPORT_BUILD .. "] " .. message) end
+end
+supportLog("LOADED: Armlet & Sabatons Auto Toggle; threshold caps: Armlet 500 HP / Sabatons 600 HP")
+
 local SABATONS = "item_berserkers_sabatons"
-local TAB_NAME = "Sabatons Abuse"
+local ARMLET = "item_armlet"
+local TAB_NAME = "Armlet & Sabatons"
 local CONFIG = "sabatons_threshold"
 local ITEM_IMAGES = "panorama/images/items/"
 local SQUARE_ITEM_IMAGES = "~/items_square/"
@@ -11,9 +20,12 @@ local CYCLE_TIMEOUT = 3.5
 local CYCLE_PAUSE = 1.0
 local CAST_WAIT = 0.35
 local MIN_HP_THRESHOLD = 200
-local SABATONS_BONUS_HP = 30 * 20
+-- Keep the original script's 20 HP per strength conversion.
+local HP_PER_STRENGTH = 20
+local SABATONS_BONUS_HP = 30 * HP_PER_STRENGTH
+local ARMLET_BONUS_HP = 25 * HP_PER_STRENGTH
 local MAX_HP_THRESHOLD = SABATONS_BONUS_HP
-local SABATONS_DRAIN = 45
+local TOGGLE_DRAIN = 45
 local THREAT_INTERVAL = 0.10
 local LOWER_DELAY = 1.1
 local RECENT_DAMAGE_WINDOW = 0.75
@@ -82,61 +94,63 @@ end
 
 local ui = {}
 do
-	local group = Menu.Create("Miscellaneous", "In Game", TAB_NAME, "Main", "Sabatons Controls")
+	local group = Menu.Create("Miscellaneous", "In Game", TAB_NAME, "Main", "Auto Toggle Controls")
 	local main = group:Parent()
 	main:Parent():Image(SABATONS_IMAGE)
 	main:Image(SABATONS_IMAGE)
-	ui.enabled = group:Switch("Enable", true, "\u{f00c}")
-	ui.key = group:Bind("Toggle Key", Enum.ButtonCode.KEY_NONE, "\u{f11c}")
-	ui.key:MouseBinding(true)
-	ui.key:Properties(TAB_NAME, nil, true)
-	ui.indicator = group:Switch("Indicator", true, "\u{f2d0}")
-	ui.threshold = group:Slider("HP Threshold", MIN_HP_THRESHOLD, MAX_HP_THRESHOLD, 300, "%d HP")
+	ui.enabled = group:Switch("Enable Auto Toggle", true, "\u{f00c}")
+	ui.enabled:ToolTip("Automatically cycles an already-active Armlet or Sabatons off and back on at low HP, subject to safety checks. Activate the item manually, or enable Auto Enable Above 45 Incoming DPS. Selected pre-cast actions may also enable it. If both items are found in the usable inventory, Sabatons takes priority. This is not a guarantee of survival.")
+	ui.dpsEnable = group:Switch("Auto Enable Above 45 Incoming DPS", true, "\u{f071}")
+	ui.dpsEnable:ToolTip("When the item is OFF, attempt to enable it if estimated incoming damage per second exceeds its configured 45 HP/s drain. Does not require low HP or a previous hit. Uses potential nearby attacks, incoming projectiles and supported ongoing damage, not past damage alone. Estimates can be wrong. Does not auto-disable the item when danger ends. One opening attempt per continuous danger episode; re-arms at 45 DPS or below.")
+	ui.indicator = group:Switch("Show Status Indicator", true, "\u{f2d0}")
+	ui.threshold = group:Slider("Toggle HP Threshold", MIN_HP_THRESHOLD, MAX_HP_THRESHOLD, 300, "%d HP")
 	if ui.threshold:Get() < MIN_HP_THRESHOLD then
 		ui.threshold:Set(MIN_HP_THRESHOLD)
 	end
 	ui.threshold:Icon("\u{f21e}")
-	ui.healing = makeSelection(group, "Heal to Abuse", healing)
+	ui.threshold:ToolTip("Current HP at or below this value permits an off/on cycle, subject to safety checks. Armlet cap: 500 HP; Sabatons cap: 600 HP. These are upper limits, not fixed trigger values. The slider range remains 200-600. Adaptive Threshold calculates the current trigger automatically.")
+	ui.healing = makeSelection(group, "Healing Items for Toggle Cycles", healing)
 	ui.healing:Icon("\u{f004}")
-	ui.shields = makeSelection(group, "Shield to Abuse", shields)
+	ui.shields = makeSelection(group, "Shield Items for Toggle Cycles", shields)
 	ui.shields:Icon("\u{f132}")
-	ui.beforeCast = makeSelection(group, "Auto Enable before Use", beforeCast)
+	ui.beforeCast = makeSelection(group, "Enable Item Before Selected Casts", beforeCast)
 	ui.beforeCast:Icon("\u{f890}")
-	ui.cancelAttack = group:Switch("Cancel Attack to Abuse", true, itemIcon("blade_mail"))
+	ui.cancelAttack = group:Switch("Cancel Attack for Toggle Cycle", true, itemIcon("blade_mail"))
 
-	local thresholdGroup = Menu.Create("Miscellaneous", "In Game", TAB_NAME, "Auto Threshold", "Sabatons Threshold Calculation")
+	local thresholdGroup = Menu.Create("Miscellaneous", "In Game", TAB_NAME, "Auto Threshold", "Toggle Threshold Settings")
 	thresholdGroup:Parent():Icon("\u{f021}")
 	ui.autoThreshold = thresholdGroup:Switch("Adaptive Threshold", true, "\u{f021}")
-	ui.margin = thresholdGroup:Slider("HP Reserve", 0, 200, 60, "%d HP")
+	ui.margin = thresholdGroup:Slider("Extra Damage Buffer", 0, 200, 60, "%d HP")
+	ui.margin:ToolTip("Extra HP added to the estimated threat when calculating the adaptive toggle threshold, subject to the current item's threshold cap.")
 	ui.radius = thresholdGroup:Slider("Threat Search Radius", 300, 2000, 1200)
-	local overlay = Menu.Create("Miscellaneous", "In Game", TAB_NAME, "Auto Threshold", "Sabatons Labels")
+	local overlay = Menu.Create("Miscellaneous", "In Game", TAB_NAME, "Auto Threshold", "Status & Notifications")
 	ui.survival = overlay:Switch("Survival Chance", true, "\u{f21e}")
-	ui.notices = overlay:Switch("Top Notifications", true, "\u{f0f3}")
-	local noticeOptions = ui.notices:Gear("Threshold Notice Settings")
-	ui.noticeSeconds = noticeOptions:Slider("Notice Duration", 1.0, 5.0, 2.5, "%.1f s")
-	local pillOptions = ui.indicator:Gear("Pill Appearance")
-	ui.pillScale = pillOptions:Slider("Pill Scale", 80, 160, 100, "%d%%")
-	ui.pillBlur = pillOptions:Switch("Blur Pill", true)
-	ui.pillCompact = pillOptions:Switch("Compact Pill", true)
-	ui.trace = overlay:Switch("Cycle Log", true, "\u{f15c}")
+	ui.notices = overlay:Switch("Threshold Change Notifications", true, "\u{f0f3}")
+	local noticeOptions = ui.notices:Gear("Threshold Notification Settings")
+	ui.noticeSeconds = noticeOptions:Slider("Notification Duration", 1.0, 5.0, 2.5, "%.1f s")
+	local pillOptions = ui.indicator:Gear("Status Indicator Appearance")
+	ui.pillScale = pillOptions:Slider("Indicator Scale", 80, 160, 100, "%d%%")
+	ui.pillBlur = pillOptions:Switch("Blur Indicator Background", true)
+	ui.pillCompact = pillOptions:Switch("Compact Indicator", true)
+	ui.trace = overlay:Switch("Toggle Cycle Log", true, "\u{f15c}")
 
 	if russian then
 		ui.autoThreshold:ForceLocalization("Adaptive Threshold")
-		ui.autoThreshold:ToolTip("The HP slider shows the calculated threshold. Turning this off restores the manual value.")
-		ui.margin:ForceLocalization("Extra predicted-damage buffer")
+		ui.autoThreshold:ToolTip("Automatically adjusts the toggle threshold based on estimated threats and the extra damage buffer. The HP slider shows the current calculated threshold. Turn this off to choose a manual threshold. Armlet is capped at 500 HP; Sabatons at 600 HP.")
+		ui.margin:ForceLocalization("Extra Damage Buffer")
 		ui.radius:ForceLocalization("Threat Search Radius")
 		ui.survival:ForceLocalization("Survival Chance")
 		ui.survival:ToolTip("Estimate based on predicted damage, HP, and toggle timing.")
-		ui.notices:ForceLocalization("Threshold Change Notification")
-		ui.noticeSeconds:ForceLocalization("Display Duration")
-		ui.pillScale:ForceLocalization("Size")
-		ui.pillBlur:ForceLocalization("Background Blur")
-		ui.pillCompact:ForceLocalization("Compact View")
-		ui.trace:ForceLocalization("Cycle Log")
-		ui.healing:ForceLocalization("Use Healing for Abuse")
-		ui.beforeCast:ForceLocalization("Enable Before Use")
+		ui.notices:ForceLocalization("Threshold Change Notifications")
+		ui.noticeSeconds:ForceLocalization("Notification Duration")
+		ui.pillScale:ForceLocalization("Indicator Scale")
+		ui.pillBlur:ForceLocalization("Blur Indicator Background")
+		ui.pillCompact:ForceLocalization("Compact Indicator")
+		ui.trace:ForceLocalization("Toggle Cycle Log")
+		ui.healing:ForceLocalization("Healing Items for Toggle Cycles")
+		ui.beforeCast:ForceLocalization("Enable Item Before Selected Casts")
 	else
-		ui.autoThreshold:ToolTip("The HP slider shows the calculated threshold. Turning this off restores the manual value.")
+		ui.autoThreshold:ToolTip("Automatically adjusts the toggle threshold based on estimated threats and the extra damage buffer. The HP slider shows the current calculated threshold. Turn this off to choose a manual threshold. Armlet is capped at 500 HP; Sabatons at 600 HP.")
 	end
 end
 
@@ -158,9 +172,26 @@ if manualThreshold < MIN_HP_THRESHOLD or manualThreshold > MAX_HP_THRESHOLD then
 end
 
 local state
+local syncingThresholdSlider = false
+
+local function thresholdLimit()
+	if state and state.item and Ability.GetName(state.item) == ARMLET then
+		return ARMLET_BONUS_HP
+	end
+	return MAX_HP_THRESHOLD
+end
+
+local function clampThreshold(value)
+	return math.max(MIN_HP_THRESHOLD, math.min(thresholdLimit(), value))
+end
+
 local function syncThresholdSlider()
-	local value = ui.autoThreshold:Get() and state.autoThreshold or manualThreshold
-	if ui.threshold:Get() ~= value then ui.threshold:Set(value) end
+	local value = clampThreshold(ui.autoThreshold:Get() and state.autoThreshold or manualThreshold)
+	if ui.threshold:Get() ~= value then
+		syncingThresholdSlider = true
+		ui.threshold:Set(value)
+		syncingThresholdSlider = false
+	end
 end
 
 local function reset()
@@ -189,15 +220,17 @@ end
 reset()
 
 ui.threshold:SetCallback(function()
+	if syncingThresholdSlider then return end
 	if ui.autoThreshold:Get() then
 		syncThresholdSlider()
 		return
 	end
-	local value = math.max(MIN_HP_THRESHOLD, math.min(MAX_HP_THRESHOLD, ui.threshold:Get()))
+	local value = clampThreshold(ui.threshold:Get())
 	if value ~= manualThreshold then
 		manualThreshold = value
 		Config.WriteInt(CONFIG, "manual_hp_threshold", manualThreshold)
 	end
+	syncThresholdSlider()
 end)
 
 ui.autoThreshold:SetCallback(function()
@@ -206,29 +239,31 @@ ui.autoThreshold:SetCallback(function()
 end, true)
 
 local function isEnabled()
-	return ui.enabled:Get() and (ui.key:Get() == Enum.ButtonCode.KEY_NONE or ui.key:IsToggled())
+	return ui.enabled:Get()
 end
 
 local function threshold()
 	if ui.autoThreshold:Get() then
-		return state.autoThreshold
+		return clampThreshold(state.autoThreshold)
 	end
-	return manualThreshold
+	return clampThreshold(manualThreshold)
 end
 
 local function trace(event, now, hp)
 	if not ui.trace:Get() then return end
-	Log.Write(("[Sabatons] t=%.2f %s hp=%d threshold=%d forecast=%d near=%d shots=%d recent=%d poison_dps=%d stacks=%d window=%.2f guard=%.2f next_impact=%.2f projected_attack=%s hurt_events=%d")
+	Log.Write(("[ArmletSabatons] t=%.2f %s hp=%d threshold=%d forecast=%d near=%d shots=%d recent=%d poison_dps=%d stacks=%d window=%.2f guard=%.2f next_impact=%.2f projected_attack=%s hurt_events=%d")
 		:format(now, event, math.floor(hp), threshold(), math.ceil(state.estimatedDamage),
 			math.ceil(state.nearbyDamage or 0), math.ceil(state.shotDamage or 0), math.ceil(state.observedDamage or 0),
 			math.ceil(state.poisonDps), state.poisonStacks, state.forecastWindow, state.protectionWindow,
 			state.nextImpact and state.nextImpact - now or -1, state.nextImpactProjected and "yes" or "no", state.hurtEvents or 0))
 end
 
-local function localSabatons()
+local function localToggleItem()
 	local hero = Heroes.GetLocal()
 	if hero and Entity.IsAlive(hero) then
-		return hero, NPC.GetItem(hero, SABATONS, true)
+		-- Prefer the upgraded item; use Armlet if Sabatons is not present.
+		local item = NPC.GetItem(hero, SABATONS, true) or NPC.GetItem(hero, ARMLET, true)
+		return hero, item
 	end
 end
 
@@ -236,6 +271,7 @@ local function track(hero, item, now)
 	if state.hero ~= hero or state.item ~= item or (state.now and now < state.now) then
 		reset()
 		state.hero, state.item = hero, item
+		syncThresholdSlider()
 	end
 	state.now = now
 end
@@ -401,12 +437,21 @@ local function identifyDamageFromHealth(loss, now)
 	end
 end
 
+local function incomingDpsEstimate(nearbyDamage, shotDamage, poisonDps, pendingPoison, window, poisonRemaining)
+	local horizon = math.max(0.1, window)
+	local poisonTime = horizon
+	if poisonRemaining then poisonTime = math.max(0, math.min(horizon, poisonRemaining)) end
+	local damage = math.max(0, nearbyDamage, shotDamage)
+		+ math.max(0, poisonDps) * poisonTime + math.max(0, pendingPoison)
+	return damage / horizon
+end
+
 local function observe(hero, active, now, health, maxHealth)
 	local previous = state.healthSample
 	state.healthSample = { time = now, health = health, maximum = maxHealth, active = active }
 	if active and previous and previous.active and previous.maximum == maxHealth and not state.cycle and not state.recovery then
 		local elapsed = now - previous.time
-		local loss = previous.health - health - SABATONS_DRAIN * elapsed
+		local loss = previous.health - health - TOGGLE_DRAIN * elapsed
 		if elapsed > 0 and elapsed <= 0.3 and loss >= 6 then
 			recordDamage(loss, now)
 			state.healthLosses[#state.healthLosses + 1] = { time = now, damage = loss }
@@ -443,9 +488,11 @@ local function observe(hero, active, now, health, maxHealth)
 	state.nearbyDamage, state.shotDamage, state.observedDamage = nearbyDamage, shotDamage, observedDamage
 	state.pendingPoison = pendingPoison
 	state.estimatedDamage = threat
+	state.incomingDps = incomingDpsEstimate(nearbyDamage, shotDamage, state.poisonDps,
+		pendingPoison, state.forecastWindow, state.poisonEnds and state.poisonEnds - now)
 	if not ui.autoThreshold:Get() then return end
 	local target = math.ceil((threat + state.poisonDps + ui.margin:Get()) / 10) * 10
-	target = math.max(MIN_HP_THRESHOLD, math.min(MAX_HP_THRESHOLD, target))
+	target = clampThreshold(target)
 	if target >= state.autoThreshold or (state.lowerAt and now >= state.lowerAt) then
 		local changed = target ~= state.autoThreshold
 		state.autoThreshold = target
@@ -625,11 +672,69 @@ local function acknowledgeProjectile(source, ability, poisonAttack, now)
 	end
 end
 
+-- Opening an OFF item is separate from the normal OFF/ON cycle.
+-- Send only one toggle per request; blindly retrying a delayed toggle could turn it OFF.
+local function emergencyAutoEnable(hero, item, active, enabled, now, health, maxHealth)
+	local danger = (state.incomingDps or 0) > TOGGLE_DRAIN
+	if not danger then state.forecastOpeningConsumed = nil end
+	local pending = state.emergencyOpening
+	if pending then
+		if active then
+			state.emergencyOpening = nil
+			state.recovery = {
+				targetHealth = pending.maxHealth + thresholdLimit(),
+				started = now,
+				deadline = now + RECOVERY_TIMEOUT,
+			}
+			state.nextCycleAt = math.max(state.nextCycleAt, now + MIN_RECOVERY_TIME)
+			trace("auto_enable_confirmed_dps", now, health)
+		elseif not enabled or not ui.dpsEnable:Get() or now >= pending.deadline then
+			state.emergencyOpening = nil
+			trace(enabled and ui.dpsEnable:Get() and "auto_enable_timeout" or "auto_enable_cancelled", now, health)
+		end
+		return true
+	end
+	if active then
+		-- Preserve manual OFF control during a continuing danger episode.
+		if danger then state.forecastOpeningConsumed = true end
+		return false
+	end
+	if not enabled or not ui.dpsEnable:Get() or not danger or state.forecastOpeningConsumed
+		or health <= 0 or state.cycle or state.recovery or state.pending
+		or not canUseItems(hero) or not canCast(hero, item) then
+		return false
+	end
+	state.forecastOpeningConsumed = true
+	state.emergencyOpening = { maxHealth = maxHealth, deadline = now + 1.5 }
+	Ability.Toggle(item, false, false, true)
+	trace("auto_enable_sent_dps", now, health)
+	return true
+end
+
+local supportNextReport = 0
+local function reportSupport(hero, item, detail)
+    local clock = os.clock()
+    if clock < supportNextReport then return end
+    supportNextReport = clock + 3
+    if not hero or not item then
+        supportLog("STATUS: No living local hero, or no supported item found in the usable inventory. Keep Armlet or Sabatons in the main inventory.")
+        return
+    end
+    supportLog(("STATUS item=%s hp=%s forecast=%s incoming_dps=%s threshold=%s limit=%s master=%s enabled=%s active=%s can_use=%s can_cast=%s cycle=%s recovery=%s pending=%s paused=%s stage=%s")
+        :format(tostring(Ability.GetName(item)), tostring(Entity.GetHealth(hero)), tostring(state.estimatedDamage or 0), tostring(math.floor((state.incomingDps or 0) * 10 + 0.5) / 10),
+            tostring(threshold()), tostring(thresholdLimit()), tostring(ui.enabled:Get()),
+            tostring(isEnabled()), tostring(Ability.GetToggleState(item)),
+            tostring(canUseItems(hero)), tostring(canCast(hero, item)),
+            tostring(state.cycle ~= nil), tostring(state.recovery ~= nil),
+            tostring(state.pending ~= nil), tostring(GameRules.IsPaused()), detail or "update"))
+end
+
 local script = {}
 
 function script.OnUpdate()
-	local hero, item = localSabatons()
+	local hero, item = localToggleItem()
 	if not item then
+		reportSupport(hero, item, "lookup")
 		if state.item then
 			local formerHero = Heroes.GetLocal()
 			local death = formerHero and not Entity.IsAlive(formerHero)
@@ -642,6 +747,7 @@ function script.OnUpdate()
 
 	local now = GameRules.GetGameTime()
 	track(hero, item, now)
+	reportSupport(hero, item, "update")
 	if GameRules.IsPaused() then return end
 
 	local enabled = isEnabled()
@@ -661,6 +767,7 @@ function script.OnUpdate()
 	end
 	observe(hero, active, now, health, maxHealth)
 	if enabled then updateNotice() else state.lastDisplayedThreshold, state.notice = nil, nil end
+	if emergencyAutoEnable(hero, item, active, enabled, now, health, maxHealth) then return end
 	if state.pending and (not state.cycle or not state.cycle.offSent)
 		and (active or now >= state.pending.deadline or not enabled) then
 		replayCast(hero)
@@ -714,7 +821,7 @@ local function rememberAttack(source, now, travel, damage)
 end
 
 function script.OnProjectile(projectile)
-	local hero, item = localSabatons()
+	local hero, item = localToggleItem()
 	local source = projectile.source
 	if not item or projectile.target ~= hero or not source or not projectile.moveSpeed or projectile.moveSpeed <= 0
 		or Entity.IsSameTeam(source, hero) then
@@ -749,7 +856,7 @@ function script.OnProjectile(projectile)
 end
 
 function script.OnEntityHurt(event)
-	local hero, item = localSabatons()
+	local hero, item = localToggleItem()
 	if not item or event.target ~= hero or not event.source or (event.damage or 0) <= 0 or Entity.IsSameTeam(event.source, hero) then
 		return
 	end
@@ -782,7 +889,7 @@ script.OnModifierCreate = poisonApplied
 script.OnModifierUpdate = poisonApplied
 
 function script.OnPrepareUnitOrders(order)
-	local hero, item = localSabatons()
+	local hero, item = localToggleItem()
 	if not item or order.npc ~= hero or not order.player or order.queue or GameRules.IsPaused() then
 		return true
 	end
@@ -792,7 +899,7 @@ function script.OnPrepareUnitOrders(order)
 	local previous = state.pending
 	state.pending = nil
 
-	if not isEnabled() or not castOrders[order.order] or not order.ability or Ability.GetToggleState(item)
+	if state.emergencyOpening or not isEnabled() or not castOrders[order.order] or not order.ability or Ability.GetToggleState(item)
 		or Ability.GetOwner(order.ability) ~= hero then
 		return true
 	end
@@ -874,7 +981,7 @@ local function pillParts(compact, displayedChance, chance)
 		if not compact then
 			parts[#parts + 1] = {
 				font = fonts.normal,
-				text = russian and "HP threshold set to" or "HP threshold set to",
+				text = russian and "Toggle threshold set to" or "Toggle threshold set to",
 				color = colors.label,
 				gap = 5,
 			}
@@ -885,7 +992,7 @@ local function pillParts(compact, displayedChance, chance)
 
 	local parts = { { font = fonts.icon, text = "\u{f21e}", color = colors.accent, gap = 8 } }
 	if not compact then
-		parts[#parts + 1] = { font = fonts.normal, text = russian and "HP threshold" or "HP threshold", color = colors.label, gap = 5 }
+		parts[#parts + 1] = { font = fonts.normal, text = russian and "Toggle HP" or "Toggle HP", color = colors.label, gap = 5 }
 	end
 	parts[#parts + 1] = { font = fonts.bold, text = tostring(threshold()), color = colors.normal, gap = 10 }
 	if ui.survival:Get() then
@@ -906,7 +1013,7 @@ end
 function script.OnDraw()
 	local dt = math.max(0, math.min(0.1, GlobalVars.GetAbsFrameTime()))
 	state.viewClock = state.viewClock + dt
-	local hero, item = localSabatons()
+	local hero, item = localToggleItem()
 	local visible = item and isEnabled() and ui.indicator:Get()
 	pill.alpha = pill.alpha + ((visible and 1 or 0) - pill.alpha) * (1 - math.exp(-dt * 18))
 	if not visible and pill.alpha < 0.01 then
