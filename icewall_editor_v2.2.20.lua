@@ -1,7 +1,7 @@
-local NX={version="2.1.6",name="DOTA2 · Assistant Suite",pages={},modules={},errors={},controls={},lang="en"}
+local NX={version="2.2.20",name="Ice Wall Editor",pages={},modules={},errors={},controls={},lang="en"}
 local HOST_MENU,HOST_INPUT=Menu,Input
 local BC=Enum.ButtonCode
-local CFG="nexus_suite_v1"
+local CFG="icewall_editor_ui_v1"
 local function safe(fn,...)if type(fn)~="function"then return nil end;local ok,a,b,c=pcall(fn,...);if ok then return a,b,c end end
 local function read(k,d)local v=safe(Config and Config.ReadString,CFG,k,d);return type(v)=="string"and v or d end
 local function write(k,v)safe(Config and Config.WriteString,CFG,k,tostring(v))end
@@ -10,7 +10,7 @@ local function now()return safe(GlobalVars and GlobalVars.GetRealTime)or os.cloc
 function NX.error(page,where,err)
 local msg=tostring(err);local key=(page and page.id or"ui")..where..msg
 if NX.lastErrorKey~=key or now()-(NX.lastErrorAt or 0)>5 then
-NX.lastErrorKey=key;NX.lastErrorAt=now();NX.errors[# NX.errors+1]={module=page and page.title or"DOTA2 · Assistant Suite",where=where,message=msg}
+NX.lastErrorKey=key;NX.lastErrorAt=now();NX.errors[# NX.errors+1]={module=page and page.title or"Ice Wall Editor",where=where,message=msg}
 if# NX.errors>32 then table.remove(NX.errors,1)end
 safe(Log and Log.Write,"[DOTA2 Assistant Suite] "..(page and page.id or"ui").." / "..where..": "..msg)
 end
@@ -167,6 +167,7 @@ local n=self:Create(label or self.label);n.gearOwner=self;return n
 end
 NX.nativeImagePaths={
 heroes={"panorama/images/heroes/icons/npc_dota_hero_invoker_png.vtex_c"},
+visage={"panorama/images/heroes/icons/npc_dota_hero_visage_png.vtex_c"},
 equipment={"~/items_square/berserkers_sabatons_png.png","panorama/images/items/berserkers_sabatons_png.vtex_c","~/items_square/armlet_png.png","panorama/images/items/armlet_png.vtex_c"},
 courier={"panorama/images/items/gem_png.vtex_c"},
 cursor={"~/items_square/force_staff_png.png","panorama/images/items/force_staff_png.vtex_c"},
@@ -186,11 +187,22 @@ end
 local function getEntry(id)
 local key=id
 if NX.entries[key]then NX.entries[id]=NX.entries[key];return NX.entries[key]end
-local names={icewall={"Hero List","Invoker","heroes"},armlet={"Item List","Armlet & Sabatons","equipment"},courier={"Courier List","Courier Gem","courier"},cursor={"Item List","Cursor Cast","cursor"},units={"Unit List","Unit Controller","units"}}
+local names={icewall={"Hero List","Invoker","heroes"},armlet={"Item List","Armlet & Sabatons","equipment"},courier={"Courier List","Courier Gem","courier"},cursor={"Item List","Cursor Cast","cursor"},units={"Unit List","Unit Controller","units"},visage={"Hero List","Visage","heroes"}}
 local n=assert(names[key],"unknown module category")
 local entry=assert(HOST_MENU.Create(NX.name,n[1],n[2]),"Native sidebar entry creation failed")
 NX.entries[key]=entry;NX.entries[id]=entry;NX.sections[n[3]=="cursor"and"equipment"or n[3]]=safe(entry.Parent,entry)
-local _,path=NX.gameImage(n[3]);entry:Image(path)
+local _,path=NX.gameImage(key=="visage"and"visage"or n[3]);entry:Image(path)
+local heroInfo={icewall={"npc_dota_hero_invoker",74,"DOTA_ATTRIBUTE_INTELLECT",2},visage={"npc_dota_hero_visage",92,"DOTA_ATTRIBUTE_ALL",3}}
+local info=heroInfo[key]
+if info then
+local heroID=safe(Engine and Engine.GetHeroIDByName,info[1])
+if type(heroID)~="number"or heroID<=0 then heroID=info[2]end
+local attribute=safe(function()return Enum.Attributes[info[3]]end)
+if type(attribute)~="number"then attribute=info[4]end
+local ok,result=pcall(function()if type(entry.LinkHero)~="function"then return false end;return entry:LinkHero(heroID,attribute)~=false end)
+NX.heroLink=NX.heroLink or{};NX.heroLink[key]=ok and result==true
+if not NX.heroLink[key]then safe(Log and Log.Write,"[DOTA2 Assistant Suite] Hero linking unavailable: "..info[1])end
+end
 return entry
 end
 local function nativeGroup(c)
@@ -207,6 +219,7 @@ elseif id=="armlet"then
 if c.group=="Auto Toggle Controls"then tab="Main Settings";group=c.group;side="Left"
 elseif c.group=="Toggle Threshold Settings"then tab="Auto Usage";group=c.group;side="Left"
 else tab="Auto Usage";group=c.group;side="Right"end
+elseif id=="visage"then tab="Main Settings";group=c.group=="TP Protection"and"TP Protection"or"Familiar Recall";side="Left"
 elseif id=="icewall"then
 tab="Main Settings";group="Ice Wall Assist";side="Left"
 elseif id=="units"then
@@ -260,6 +273,11 @@ if c.itemTips then c:UpdateToolTips(c.itemTips)end
 end
 end
 function NX.pollNative()
+local frame=safe(GlobalVars and GlobalVars.GetFrameCount)
+if type(frame)=="number"and frame==frame and frame>=0 and frame<math.huge then
+if NX.lastNativePollFrame==frame then return end
+NX.lastNativePollFrame=frame
+else NX.lastNativePollFrame=nil end
 for _,c in ipairs(NX.controls)do NX.pull(c)end
 end
 function NX.blocksInput()return safe(HOST_INPUT and HOST_INPUT.IsInputCaptured)==true end
@@ -275,1064 +293,6 @@ if not ok or type(mod)~="table"then page.loadError=tostring(mod);NX.error(page,"
 else page.module=mod;NX.modules[# NX.modules+1]=page end
 return page
 end
-getEntry("icewall");getEntry("armlet");getEntry("courier")
-NX.add("armlet","Armlet & Sabatons","Confirmed threats. Controlled recovery.","v4.0",function(Menu,Input)
-local SUPPORT_BUILD="ArmletSabatons-v4.0"
-local function supportLog(message)
-if Log and Log.Write then pcall(Log.Write,"["..SUPPORT_BUILD.."] "..message)end
-end
-supportLog("LOADED: Armlet & Sabatons Auto Toggle; threshold caps: Armlet 500 HP / Sabatons 600 HP")
-local SABATONS="item_berserkers_sabatons"
-local ARMLET="item_armlet"
-local TAB_NAME="Armlet & Sabatons"
-local CONFIG="sabatons_threshold"
-local ITEM_IMAGES="panorama/images/items/"
-local SQUARE_ITEM_IMAGES="~/items_square/"
-local SPELL_IMAGES="panorama/images/spellicons/"
-local SABATONS_IMAGE=ITEM_IMAGES.."berserkers_sabatons_png.vtex_c"
-local TOGGLE_INTERVAL=0.05
-local TOGGLE_COOLDOWN=0.036
-local CYCLE_TIMEOUT=3.5
-local CYCLE_PAUSE=1.0
-local CAST_WAIT=0.35
-local MIN_HP_THRESHOLD=200
-local HP_PER_STRENGTH=20
-local SABATONS_BONUS_HP=30*HP_PER_STRENGTH
-local ARMLET_BONUS_HP=25*HP_PER_STRENGTH
-local MAX_HP_THRESHOLD=SABATONS_BONUS_HP
-local TOGGLE_DRAIN=45
-local THREAT_INTERVAL=0.10
-local LOWER_DELAY=1.1
-local RECENT_DAMAGE_WINDOW=0.75
-local PROJECTILE_GRACE=0.06
-local RECOVERY_TIMEOUT=1.0
-local MIN_RECOVERY_TIME=0.55
-local INITIAL_RECOVERY_ESTIMATE=0.65
-local MAX_FORECAST_WINDOW=1.5
-local MIN_PROTECTION_WINDOW=0.40
-local HEALTH_RAMP_GUARD=0.16
-local VIPER_POISON="viper_poison_attack"
-local VIPER_POISON_MODIFIER="modifier_viper_poison_attack_slow"
-local russian=Localizer.Get("Miscellaneous")=="Прочее"
-local healing={
-{name="item_magic_stick",menuOrder=5,charges=true},
-{name="item_magic_wand",menuOrder=4,charges=true},
-{name="item_holy_locket",menuOrder=3,charges=true,selfCast=true},
-{name="item_faerie_fire",menuOrder=6},
-{name="item_famango",menuOrder=7},
-{name="item_great_famango",menuOrder=8},
-{name="item_greater_famango",menuOrder=9},
-{name="item_mekansm",menuOrder=2},
-{name="item_guardian_greaves",menuOrder=1},
-{name="item_cheese",menuOrder=10},
-}
-local shields={
-{name="item_pavise",menuOrder=5,selfCast=true},
-{name="item_solar_crest",menuOrder=4,selfCast=true},
-{name="item_glimmer_cape",menuOrder=1,selfCast=true},
-{name="item_crimson_guard",menuOrder=3},
-{name="item_pipe",menuOrder=2},
-{name="item_ash_legion_shield",menuOrder=6},
-}
-local beforeCast={
-{name="item_manta"},
-{name="item_bottle",icon="bottle_illusion"},
-{name="chaos_knight_phantasm"},
-{name="naga_siren_mirror_image"},
-{name="phantom_lancer_doppelwalk"},
-{name="terrorblade_conjure_image"},
-{name="spectre_haunt"},
-}
-local function itemIcon(name)
-local square=SQUARE_ITEM_IMAGES..name.."_png.png"
-local handle=Render.LoadImage(square)
-return handle and handle>0 and square or ITEM_IMAGES..name.."_png.vtex_c"
-end
-local function makeSelection(group,label,choices)
-local entries,tooltips={},{}
-for index,choice in ipairs(choices)do
-local name=choice.name
-local itemName=name:match("^item_(.+)$")
-local path=itemName and itemIcon(choice.icon or itemName)or SPELL_IMAGES..name.."_png.vtex_c"
-entries[choice.menuOrder or index]={name,path,true}
-tooltips[name]=itemName and GameLocalizer.FindItem(name)or GameLocalizer.FindAbility(name)
-end
-local widget=group:MultiSelect(label,entries,true)
-widget:UpdateToolTips(tooltips)
-return widget
-end
-local ui={}
-do
-local group=Menu.Create("Miscellaneous","In Game",TAB_NAME,"Main","Auto Toggle Controls")
-local main=group:Parent()
-main:Parent():Image(SABATONS_IMAGE)
-main:Image(SABATONS_IMAGE)
-ui.enabled=group:Switch("Enable Auto Toggle",true,"\u{f00c}")
-ui.enabled:ToolTip("Automatically cycles an already-active Armlet or Sabatons off and back on at low HP, subject to safety checks. Activate the item manually, or enable Auto Enable When Targeted or Hurt. Selected pre-cast actions may also enable it. If both items are found in the usable inventory, Sabatons takes priority. This is not a guarantee of survival.")
-ui.safeEnable=group:Switch("Auto Enable When Targeted or Hurt",true,"\u{f21e}")
-ui.safeEnable:ToolTip("While the item is OFF, attempt to enable it if confirmed-target incoming damage would leave HP at or below Auto Enable Safety HP, or a recent enemy hit has already left HP at or below that value. Nearby enemies and potential attacks alone NEVER trigger this opener. Melee damage is covered after a hit unless a reliable incoming event exists. Does not guarantee survival.")
-ui.safeHp=group:Slider("Auto Enable Safety HP",50,MAX_HP_THRESHOLD,200,"%d HP")
-ui.safeHp:ToolTip("Default 200 HP. Uses current HP minus tracked incoming damage, or actual HP after a recent enemy hit. No minimum hit damage or DPS requirement. Independent of Toggle HP Threshold, Adaptive Threshold, and Extra Damage Buffer. Existing toggle cycles and recovery take priority.")
-ui.indicator=group:Switch("Show Status Indicator",true,"\u{f2d0}")
-ui.threshold=group:Slider("Toggle HP Threshold",MIN_HP_THRESHOLD,MAX_HP_THRESHOLD,300,"%d HP")
-if ui.threshold:Get()<MIN_HP_THRESHOLD then
-ui.threshold:Set(MIN_HP_THRESHOLD)
-end
-ui.threshold:Icon("\u{f21e}")
-ui.threshold:ToolTip("Current HP at or below this value permits an off/on cycle, subject to safety checks. Armlet cap: 500 HP; Sabatons cap: 600 HP. These are upper limits, not fixed trigger values. The slider range remains 200-600. Adaptive Threshold calculates the current trigger automatically.")
-ui.healing=makeSelection(group,"Healing Items for Toggle Cycles",healing)
-ui.healing:Icon("\u{f004}")
-ui.shields=makeSelection(group,"Shield Items for Toggle Cycles",shields)
-ui.shields:Icon("\u{f132}")
-ui.beforeCast=makeSelection(group,"Enable Item Before Selected Casts",beforeCast)
-ui.beforeCast:Icon("\u{f890}")
-ui.cancelAttack=group:Switch("Cancel Attack for Toggle Cycle",true,itemIcon("blade_mail"))
-local thresholdGroup=Menu.Create("Miscellaneous","In Game",TAB_NAME,"Auto Threshold","Toggle Threshold Settings")
-thresholdGroup:Parent():Icon("\u{f021}")
-ui.autoThreshold=thresholdGroup:Switch("Adaptive Threshold",true,"\u{f021}")
-ui.margin=thresholdGroup:Slider("Extra Damage Buffer",0,200,60,"%d HP")
-ui.margin:ToolTip("Extra HP added to the estimated threat when calculating the adaptive toggle threshold, subject to the current item's threshold cap.")
-ui.radius=thresholdGroup:Slider("Threat Search Radius",300,2000,1200)
-local overlay=Menu.Create("Miscellaneous","In Game",TAB_NAME,"Auto Threshold","Status & Notifications")
-ui.survival=overlay:Switch("Survival Chance",true,"\u{f21e}")
-ui.notices=overlay:Switch("Threshold Change Notifications",true,"\u{f0f3}")
-local noticeOptions=ui.notices:Gear("Threshold Notification Settings")
-ui.noticeSeconds=noticeOptions:Slider("Notification Duration",1.0,5.0,2.5,"%.1f s")
-local pillOptions=ui.indicator:Gear("Status Indicator Appearance")
-ui.pillScale=pillOptions:Slider("Indicator Scale",80,160,100,"%d%%")
-ui.pillBlur=pillOptions:Switch("Blur Indicator Background",true)
-ui.pillCompact=pillOptions:Switch("Compact Indicator",true)
-ui.trace=overlay:Switch("Toggle Cycle Log",true,"\u{f15c}")
-if russian then
-ui.autoThreshold:ForceLocalization("Adaptive Threshold")
-ui.autoThreshold:ToolTip("Automatically adjusts the toggle threshold based on estimated threats and the extra damage buffer. The HP slider shows the current calculated threshold. Turn this off to choose a manual threshold. Armlet is capped at 500 HP; Sabatons at 600 HP.")
-ui.margin:ForceLocalization("Extra Damage Buffer")
-ui.radius:ForceLocalization("Threat Search Radius")
-ui.survival:ForceLocalization("Survival Chance")
-ui.survival:ToolTip("Estimate based on predicted damage, HP, and toggle timing.")
-ui.notices:ForceLocalization("Threshold Change Notifications")
-ui.noticeSeconds:ForceLocalization("Notification Duration")
-ui.pillScale:ForceLocalization("Indicator Scale")
-ui.pillBlur:ForceLocalization("Blur Indicator Background")
-ui.pillCompact:ForceLocalization("Compact Indicator")
-ui.trace:ForceLocalization("Toggle Cycle Log")
-ui.healing:ForceLocalization("Healing Items for Toggle Cycles")
-ui.beforeCast:ForceLocalization("Enable Item Before Selected Casts")
-else
-ui.autoThreshold:ToolTip("Automatically adjusts the toggle threshold based on estimated threats and the extra damage buffer. The HP slider shows the current calculated threshold. Turn this off to choose a manual threshold. Armlet is capped at 500 HP; Sabatons at 600 HP.")
-end
-end
-local orderType=Enum.UnitOrder
-local castOrders={
-[orderType.DOTA_UNIT_ORDER_CAST_NO_TARGET]=true,
-[orderType.DOTA_UNIT_ORDER_CAST_TARGET]=true,
-[orderType.DOTA_UNIT_ORDER_CAST_POSITION]=true,
-}
-local preCastNames={}
-for _,choice in ipairs(beforeCast)do
-preCastNames[choice.name]=true
-end
-local manualThreshold=Config.ReadInt(CONFIG,"manual_hp_threshold",0)
-if manualThreshold<MIN_HP_THRESHOLD or manualThreshold>MAX_HP_THRESHOLD then
-manualThreshold=math.max(MIN_HP_THRESHOLD,math.min(MAX_HP_THRESHOLD,ui.threshold:Get()))
-Config.WriteInt(CONFIG,"manual_hp_threshold",manualThreshold)
-end
-local state
-local syncingThresholdSlider=false
-local function thresholdLimit()
-if state and state.item and Ability.GetName(state.item)==ARMLET then
-return ARMLET_BONUS_HP
-end
-return MAX_HP_THRESHOLD
-end
-local function clampThreshold(value)
-return math.max(MIN_HP_THRESHOLD,math.min(thresholdLimit(),value))
-end
-local function syncThresholdSlider()
-local value=clampThreshold(ui.autoThreshold:Get()and state.autoThreshold or manualThreshold)
-if ui.threshold:Get()~=value then
-syncingThresholdSlider=true
-ui.threshold:Set(value)
-syncingThresholdSlider=false
-end
-end
-local function reset()
-state={
-nextCycleAt=0,
-nextScanAt=0,
-autoThreshold=MIN_HP_THRESHOLD,
-commandWindow=0.2,
-retryInterval=0.2,
-protectionWindow=MIN_PROTECTION_WINDOW,
-roundTrip=0,
-projectiles={},
-attackCadence={},
-recentDamage=0,
-recentUntil=0,
-poisonStacks=0,
-poisonDps=0,
-estimatedDamage=0,
-recoveryEstimate=INITIAL_RECOVERY_ESTIMATE,
-forecastWindow=0,
-healthLosses={},
-viewClock=0,
-}
-syncThresholdSlider()
-end
-reset()
-ui.threshold:SetCallback(function()
-if syncingThresholdSlider then return end
-if ui.autoThreshold:Get()then
-syncThresholdSlider()
-return
-end
-local value=clampThreshold(ui.threshold:Get())
-if value~=manualThreshold then
-manualThreshold=value
-Config.WriteInt(CONFIG,"manual_hp_threshold",manualThreshold)
-end
-syncThresholdSlider()
-end)
-ui.autoThreshold:SetCallback(function()
-ui.threshold:Disabled(ui.autoThreshold:Get())
-syncThresholdSlider()
-end,true)
-local function isEnabled()
-return ui.enabled:Get()
-end
-local function threshold()
-if ui.autoThreshold:Get()then
-return clampThreshold(state.autoThreshold)
-end
-return clampThreshold(manualThreshold)
-end
-local function trace(event,now,hp)
-if not ui.trace:Get()then return end
-Log.Write(("[ArmletSabatons] t=%.2f %s hp=%d threshold=%d forecast=%d near=%d shots=%d recent=%d poison_dps=%d stacks=%d window=%.2f guard=%.2f next_impact=%.2f projected_attack=%s hurt_events=%d")
-:format(now,event,math.floor(hp),threshold(),math.ceil(state.estimatedDamage),
-math.ceil(state.nearbyDamage or 0),math.ceil(state.shotDamage or 0),math.ceil(state.observedDamage or 0),
-math.ceil(state.poisonDps),state.poisonStacks,state.forecastWindow,state.protectionWindow,
-state.nextImpact and state.nextImpact-now or-1,state.nextImpactProjected and"yes"or"no",state.hurtEvents or 0))
-end
-local function localToggleItem()
-local hero=Heroes.GetLocal()
-if hero and Entity.IsAlive(hero)then
-local item=NPC.GetItem(hero,SABATONS,true)or NPC.GetItem(hero,ARMLET,true)
-return hero,item
-end
-end
-local function track(hero,item,now)
-if state.hero~=hero or state.item~=item or(state.now and now<state.now)then
-reset()
-state.hero,state.item=hero,item
-syncThresholdSlider()
-end
-state.now=now
-end
-local function canUseItems(hero)
-return not NPC.IsStunned(hero)
-and not NPC.HasState(hero,Enum.ModifierState.MODIFIER_STATE_MUTED)
-and not NPC.HasState(hero,Enum.ModifierState.MODIFIER_STATE_OUT_OF_GAME)
-end
-local function canCast(hero,item)
-return Item.IsItemEnabled(item)and Ability.IsCastable(item,NPC.GetMana(hero))
-end
-local function spellDamage(hero,ability,physical)
-local damage=math.max(0,Ability.GetDamage(ability))
-local damageType=Ability.GetDamageType(ability)
-if damageType==Enum.DamageTypes.DAMAGE_TYPE_PHYSICAL then
-return damage*physical
-end
-if damageType==Enum.DamageTypes.DAMAGE_TYPE_MAGICAL then
-return damage*NPC.GetMagicalArmorDamageMultiplier(hero)
-end
-return damage
-end
-local function nearbyThreat(hero,now,window)
-local physical=NPC.GetArmorDamageMultiplier(hero)
-local attacks,strongestAttack,strongestCast,pendingPoison=0,0,0,0
-local enemies=Entity.GetUnitsInRadius(hero,ui.radius:Get(),Enum.TeamType.TEAM_ENEMY,false,true)
-for _,enemy in ipairs(enemies)do
-if Entity.IsAlive(enemy)and not NPC.IsStunned(enemy)then
-local attackRange=NPC.GetAttackRange(enemy)+NPC.GetAttackRangeBonus(enemy)+80
-if not NPC.HasState(enemy,Enum.ModifierState.MODIFIER_STATE_DISARMED)
-and NPC.IsEntityInRange(enemy,hero,attackRange)then
-local hits=math.max(1,math.min(6,math.ceil(window*NPC.GetAttacksPerSecond(enemy))))
-local damage=NPC.GetTrueMaximumDamage(enemy)*physical*hits
-attacks=attacks+damage
-strongestAttack=math.max(strongestAttack,damage)
-if NPC.GetUnitName(enemy)=="npc_dota_hero_viper"then
-local poison=NPC.GetAbility(enemy,VIPER_POISON)
-local last=state.lastViperProjectile
-if poison and(Ability.GetAutoCastState(poison)or(last and last.source==enemy and now-last.time<=1.3))then
-local maxStacks=NPC.HasShard(enemy)and 8 or 6
-local added=math.max(0,math.min(hits,maxStacks-state.poisonStacks))
-pendingPoison=math.max(pendingPoison,added*4*Ability.GetLevel(poison)
-*NPC.GetMagicalArmorDamageMultiplier(hero))
-end
-end
-end
-if NPC.IsHero(enemy)then
-for slot=0,7 do
-local ability=NPC.GetAbilityByIndex(enemy,slot)
-if ability and Ability.IsInAbilityPhase(ability)then
-strongestCast=math.max(strongestCast,spellDamage(hero,ability,physical))
-end
-end
-end
-end
-end
-return math.max(strongestAttack+0.35*(attacks-strongestAttack),strongestCast),pendingPoison
-end
-local function projectilesDue(now,horizon)
-local damage,due=0,false
-local firstTime,firstDamage
-for key,shot in pairs(state.projectiles)do
-if now>shot.impactAt+PROJECTILE_GRACE then
-state.projectiles[key]=nil
-elseif shot.impactAt<=now+horizon then
-damage=damage+shot.damage
-due=true
-if not firstTime or shot.impactAt<firstTime then
-firstTime,firstDamage=shot.impactAt,shot.damage
-end
-end
-end
-return damage,due,firstTime,firstDamage
-end
-local function observePoison(hero,now)
-local poison=NPC.GetModifier(hero,VIPER_POISON_MODIFIER)
-if not poison then
-state.poisonStacks,state.poisonDps,state.poisonEnds=0,0,nil
-state.lastPoisonTick,state.nextPoisonTick=nil,nil
-state.poisonApplication=nil
-return
-end
-local ability=Modifier.GetAbility(poison)
-local level=ability and Ability.GetLevel(ability)or 4
-local caster=Modifier.GetCaster(poison)
-local talent=caster and Entity.IsEntity(caster)and NPC.GetAbility(caster,"special_bonus_unique_viper_7")
-local perStack=4*math.max(1,math.min(level,4))
-if talent and Ability.GetLevel(talent)>0 then perStack=perStack*1.15 end
-state.poisonStacks=math.max(1,Modifier.GetStackCount(poison))
-state.poisonDps=perStack*state.poisonStacks*NPC.GetMagicalArmorDamageMultiplier(hero)
-local expiry=Modifier.GetDieTime(poison)
-state.poisonEnds=expiry>now and expiry or nil
-end
-local function upcomingDamage(now)
-local horizon=state.protectionWindow
-local damage,due,firstTime,firstDamage=projectilesDue(now,horizon)
-local projected=false
-local tick=state.nextPoisonTick
-if state.poisonDps>0 and tick and tick>=now-PROJECTILE_GRACE and tick<=now+horizon
-and(not state.poisonEnds or tick<=state.poisonEnds)then
-damage,due=damage+state.poisonDps,true
-if not firstTime or tick<firstTime then firstTime,firstDamage=tick,state.poisonDps end
-end
-for source,cadence in pairs(state.attackCadence)do
-if now>cadence.launchAt+cadence.interval+0.16 or not Entity.IsEntity(source)or not Entity.IsAlive(source)then
-state.attackCadence[source]=nil
-elseif cadence.confirmed or NPC.IsAttacking(source)then
-local impactAt=cadence.launchAt+cadence.interval+cadence.travel
-if impactAt>=now-PROJECTILE_GRACE and impactAt<=now+horizon
-and NPC.IsEntityInRange(source,state.hero,cadence.range)then
-damage,due=damage+cadence.damage,true
-if not firstTime or impactAt<firstTime then
-firstTime,firstDamage,projected=impactAt,cadence.damage,true
-end
-end
-end
-end
-return damage,due,firstTime,firstDamage,projected
-end
-local function recordDamage(amount,now)
-if now>=state.recentUntil then state.recentDamage=0 end
-state.recentDamage=math.max(amount,state.recentDamage)
-state.recentUntil=now+RECENT_DAMAGE_WINDOW
-state.nextScanAt=math.min(now,state.nextScanAt)
-end
-local function recordPoisonTick(now)
-local previous=state.lastPoisonTick
-local interval=previous and now-previous
-state.nextPoisonTick=interval and interval>=0.8 and interval<=1.2 and now+interval or nil
-state.lastPoisonTick=now
-end
-local function identifyDamageFromHealth(loss,now)
-local last=state.lastImpact
-if last and now-last.time<TOGGLE_COOLDOWN then return end
-local selected,closest
-for key,shot in pairs(state.projectiles)do
-local delay=math.abs(shot.impactAt-now)
-if shot.attack and shot.damage>0 and delay<=math.max(0.12,state.commandWindow*0.5)
-and math.abs(loss-shot.damage)<=math.max(12,shot.damage*0.35)
-and(not closest or delay<closest)then
-selected,closest=key,delay
-end
-end
-if selected and(not state.nextPoisonTick or math.abs(state.nextPoisonTick-now)>0.08)then
-state.lastImpact={source=state.projectiles[selected].source,time=now}
-state.projectiles[selected]=nil
-elseif not selected and state.poisonDps>0 and math.abs(loss-state.poisonDps)<=math.max(8,state.poisonDps*0.25)
-and(not state.lastPoisonTick or now-state.lastPoisonTick>0.3)then
-recordPoisonTick(now)
-end
-end
-local function observe(hero,active,now,health,maxHealth)
-local previous=state.healthSample
-state.healthSample={time=now,health=health,maximum=maxHealth,active=active}
-if active and previous and previous.active and previous.maximum==maxHealth and not state.cycle and not state.recovery then
-local elapsed=now-previous.time
-local loss=previous.health-health-TOGGLE_DRAIN*elapsed
-if elapsed>0 and elapsed<=0.3 and loss>=6 then
-recordDamage(loss,now)
-state.healthLosses[# state.healthLosses+1]={time=now,damage=loss}
-identifyDamageFromHealth(loss,now)
-end
-end
-if now<state.nextScanAt then return end
-state.nextScanAt=now+THREAT_INTERVAL
-local outgoing=math.max(0,NetChannel.GetAvgLatency(Enum.Flow.FLOW_OUTGOING))
-local incoming=math.max(0,NetChannel.GetAvgLatency(Enum.Flow.FLOW_INCOMING))
-local scheduling=math.min(0.1,GlobalVars.GetAbsFrameTime())+GlobalVars.GetIntervalPerTick()
-state.roundTrip=outgoing+incoming
-state.commandWindow=2*outgoing+incoming+2*scheduling+TOGGLE_COOLDOWN
-state.retryInterval=math.max(0.10,state.roundTrip+2*scheduling+TOGGLE_COOLDOWN)
-state.protectionWindow=math.max(MIN_PROTECTION_WINDOW,state.commandWindow+state.retryInterval+HEALTH_RAMP_GUARD)
-observePoison(hero,now)
-state.forecastWindow=math.min(MAX_FORECAST_WINDOW,state.commandWindow+state.recoveryEstimate+0.1)
-local shotDamage=projectilesDue(now,state.forecastWindow)
-local nearbyDamage,pendingPoison=nearbyThreat(hero,now,state.forecastWindow)
-local observedDamage=0
-while# state.healthLosses>0 and state.healthLosses[1].time<now-MAX_FORECAST_WINDOW do
-table.remove(state.healthLosses,1)
-end
-for _,loss in ipairs(state.healthLosses)do
-if now-loss.time<=state.forecastWindow then observedDamage=observedDamage+loss.damage end
-end
-if now<state.recentUntil then observedDamage=math.max(observedDamage,state.recentDamage)end
-local poisonWindow=math.max(1,state.forecastWindow)
-if state.poisonEnds then poisonWindow=math.min(poisonWindow,state.poisonEnds-now)end
-local poisonDamage=state.poisonDps*poisonWindow
-local threat=math.max(observedDamage,math.max(nearbyDamage,shotDamage)+poisonDamage+pendingPoison)
-state.nearbyDamage,state.shotDamage,state.observedDamage=nearbyDamage,shotDamage,observedDamage
-state.pendingPoison=pendingPoison
-state.estimatedDamage=threat
-if not ui.autoThreshold:Get()then return end
-local target=math.ceil((threat+state.poisonDps+ui.margin:Get())/10)*10
-target=clampThreshold(target)
-if target>=state.autoThreshold or(state.lowerAt and now>=state.lowerAt)then
-local changed=target~=state.autoThreshold
-state.autoThreshold=target
-state.lowerAt=nil
-if changed then syncThresholdSlider()end
-if changed and(not state.lastThresholdLog or now-state.lastThresholdLog>=0.25)then
-trace("threshold",now,health)
-state.lastThresholdLog=now
-end
-elseif not state.lowerAt then
-state.lowerAt=now+LOWER_DELAY
-end
-end
-local function canStartCycle(now,health)
-if health>threshold()then
-state.nextImpact,state.nextImpactDamage,state.nextImpactProjected=nil,nil,false
-return false
-end
-local _,due,firstTime,firstDamage,projected=upcomingDamage(now)
-state.nextImpact,state.nextImpactDamage=firstTime,firstDamage
-state.nextImpactProjected=projected
-return not due or firstDamage>=health
-end
-local function castSelected(hero,choices,selection)
-for _,choice in ipairs(choices)do
-if selection:Get(choice.name)then
-local item=NPC.GetItem(hero,choice.name,true)
-if item and canCast(hero,item)and(not choice.charges or Item.GetCurrentCharges(item)>0)then
-if choice.selfCast then
-Ability.CastTarget(item,hero)
-else
-Ability.CastNoTarget(item)
-end
-return true
-end
-end
-end
-return false
-end
-local function emergencySupport(hero,health,now)
-if state.poisonDps+(state.pendingPoison or 0)<=0 or health>threshold()or now<(state.nextSupportAt or 0)then return false end
-local damage,due=upcomingDamage(now)
-if not due or math.max(damage,state.estimatedDamage)<health or not canUseItems(hero)then return false end
-if castSelected(hero,healing,ui.healing)or castSelected(hero,shields,ui.shields)then
-state.nextSupportAt=now+0.45
-trace("emergency_support",now,health)
-return true
-end
-return false
-end
-local function updateNotice()
-if not ui.notices:Get()then
-state.lastDisplayedThreshold,state.notice=nil,nil
-return
-end
-local current=threshold()
-local previous=state.lastDisplayedThreshold
-if previous and current~=previous then
-state.notice={
-value=current,
-glyph=current>previous and"\u{f062}"or"\u{f063}",
-expires=state.viewClock+ui.noticeSeconds:Get(),
-}
-end
-state.lastDisplayedThreshold=current
-end
-local function finishCycle(now)
-state.cycle=nil
-state.nextCycleAt=now+CYCLE_PAUSE
-end
-local function updateCycle(hero,item,active,enabled,now,health,maxHealth)
-local cycle=state.cycle
-if active and cycle.offSeenAt then
-trace(cycle.onAttempts>0 and"on_confirmed"or"on_observed_without_order",now,health)
-finishCycle(now)
-state.nextCycleAt=now+TOGGLE_INTERVAL
-state.recovery={targetHealth=cycle.maxHealth,started=now,deadline=now+RECOVERY_TIMEOUT}
-if enabled and not state.pending and canUseItems(hero)and health<maxHealth then
-castSelected(hero,healing,ui.healing)
-end
-return
-end
-if now>=cycle.deadline and(active or not cycle.offSent or cycle.onAttempts>=3)then
-trace("cycle_timeout",now,health)
-finishCycle(now)
-return
-end
-if not cycle.offSent then
-if not enabled or not active or health>threshold()then
-state.cycle=nil
-return
-end
-if not canStartCycle(now,health)then return end
-end
-if not cycle.offSent then
-if now<cycle.nextOrderAt or not canUseItems(hero)or not canCast(hero,item)then return end
-if not cycle.shieldTried then
-cycle.shieldTried=true
-if castSelected(hero,shields,ui.shields)then
-cycle.nextOrderAt=now+TOGGLE_INTERVAL
-return
-end
-end
-cycle.offSent=true
-cycle.maxHealth=maxHealth
-cycle.nextOrderAt=now+TOGGLE_COOLDOWN
-Ability.Toggle(item,false,false,true)
-trace("off_sent",now,health)
-elseif not active and cycle.onAttempts<3 then
-if not cycle.offSeenAt then
-cycle.offSeenAt=now
-trace("off_confirmed",now,health)
-end
-if now<cycle.nextOrderAt then return end
-local blocked
-if not canUseItems(hero)then
-blocked="on_wait_control"
-elseif not canCast(hero,item)then
-blocked="on_wait_item"
-elseif now-cycle.offSeenAt+state.roundTrip<TOGGLE_COOLDOWN then
-blocked="on_wait_toggle_lock"
-end
-if blocked then
-if blocked~=cycle.blocked then trace(blocked,now,health)end
-cycle.blocked=blocked
-return
-end
-cycle.blocked=nil
-cycle.onAttempts=cycle.onAttempts+1
-cycle.nextOrderAt=now+state.retryInterval
-cycle.deadline=math.max(cycle.deadline,cycle.nextOrderAt)
-Ability.Toggle(item,false,false,true)
-trace("on_sent_"..cycle.onAttempts,now,health)
-end
-end
-local function replayCast(hero)
-local pending=state.pending
-state.pending=nil
-local order=pending.order
-if not Entity.IsEntity(order.ability)or Ability.GetOwner(order.ability)~=hero then
-return
-end
-if order.target and not Entity.IsEntity(order.target)then
-return
-end
-Player.PrepareUnitOrders(
-order.player,order.order,order.target,order.position,order.ability,
-Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY,hero,order.queue,order.showEffects
-)
-end
-local function acknowledgeProjectile(source,ability,poisonAttack,now)
-local last=state.lastImpact
-if last and last.source==source and now-last.time<TOGGLE_COOLDOWN then return end
-local selected,earliest
-for key,shot in pairs(state.projectiles)do
-local matches=poisonAttack and shot.poisonAttack
-or(not poisonAttack and(shot.ability==ability or(shot.attack and not ability)))
-if shot.source==source and matches
-and math.abs(shot.impactAt-now)<=math.max(0.24,state.commandWindow)
-and(not earliest or shot.impactAt<earliest)then
-selected,earliest=key,shot.impactAt
-end
-end
-if selected then
-state.projectiles[selected]=nil
-state.lastImpact={source=source,time=now}
-end
-end
-local function confirmedOpeningThreat(now)
-local horizon=math.max(0.4,math.min(MAX_FORECAST_WINDOW,state.forecastWindow or 0.4))
-local damage,latestShot,poisonTick=0,0,0
-for _,shot in pairs(state.projectiles)do
-if shot.impactAt>=now and shot.impactAt<=now+horizon and shot.damage>0 then
-damage=damage+shot.damage
-latestShot=math.max(latestShot,shot.openingSerial or 0)
-end
-end
-local tick=state.nextPoisonTick
-if(state.poisonDps or 0)>0 and tick and tick>=now and tick<=now+horizon
-and(not state.poisonEnds or tick<=state.poisonEnds)then
-damage=damage+state.poisonDps
-poisonTick=tick
-end
-local token=tostring(latestShot)..":"..tostring(poisonTick)
-return damage,token
-end
-local function emergencyAutoEnable(hero,item,active,enabled,now,health,maxHealth)
-local damage,threatToken=confirmedOpeningThreat(now)
-state.confirmedOpeningDamage=damage
-local pending=state.emergencyOpening
-if pending then
-if active then
-state.emergencyOpening=nil
-state.recovery={
-targetHealth=pending.maxHealth+thresholdLimit(),
-started=now,
-deadline=now+RECOVERY_TIMEOUT,
-}
-state.nextCycleAt=math.max(state.nextCycleAt,now+MIN_RECOVERY_TIME)
-trace("auto_enable_confirmed_"..pending.reason,now,health)
-elseif not enabled or not ui.safeEnable:Get()or now>=pending.deadline then
-state.emergencyOpening=nil
-trace(enabled and ui.safeEnable:Get()and"auto_enable_timeout"or"auto_enable_cancelled",now,health)
-end
-return true
-end
-if active then
-state.lastOffDamage=nil
-if damage>0 then state.lastEmergencyThreatToken=threatToken end
-return false
-end
-if not enabled or not ui.safeEnable:Get()then
-state.lastOffDamage=nil
-return false
-end
-local safeHp=math.max(50,ui.safeHp:Get())
-local hit=state.lastOffDamage
-local hurtTrigger=hit and now>=hit.time and now-hit.time<=1.5
-and hit.serial>(state.lastEmergencyHitSerial or 0)and health<=safeHp
-local incomingTrigger=damage>0 and health-damage<=safeHp
-and threatToken~=state.lastEmergencyThreatToken
-if not hurtTrigger and not incomingTrigger then return false end
-if health<=0 or state.cycle or state.recovery or state.pending
-or now<(state.nextEmergencyAttemptAt or 0)
-or not canUseItems(hero)or not canCast(hero,item)then
-return false
-end
-local reason=hurtTrigger and"hurt_low_hp"or"targeted_incoming"
-if hit then state.lastEmergencyHitSerial=hit.serial end
-if damage>0 then state.lastEmergencyThreatToken=threatToken end
-state.nextEmergencyAttemptAt=now+2.0
-state.emergencyOpening={maxHealth=maxHealth,deadline=now+1.5,reason=reason}
-Ability.Toggle(item,false,false,true)
-trace("auto_enable_sent_"..reason,now,health)
-return true
-end
-local supportNextReport=0
-local function reportSupport(hero,item,detail)
-local clock=os.clock()
-if clock<supportNextReport then return end
-supportNextReport=clock+3
-if not hero or not item then
-supportLog("STATUS: No living local hero, or no supported item found in the usable inventory. Keep Armlet or Sabatons in the main inventory.")
-return
-end
-supportLog(("STATUS item=%s hp=%s forecast=%s confirmed_incoming=%s threshold=%s limit=%s master=%s enabled=%s active=%s can_use=%s can_cast=%s cycle=%s recovery=%s pending=%s paused=%s stage=%s")
-:format(tostring(Ability.GetName(item)),tostring(Entity.GetHealth(hero)),tostring(state.estimatedDamage or 0),tostring(state.confirmedOpeningDamage or 0),
-tostring(threshold()),tostring(thresholdLimit()),tostring(ui.enabled:Get()),
-tostring(isEnabled()),tostring(Ability.GetToggleState(item)),
-tostring(canUseItems(hero)),tostring(canCast(hero,item)),
-tostring(state.cycle~=nil),tostring(state.recovery~=nil),
-tostring(state.pending~=nil),tostring(GameRules.IsPaused()),detail or"update"))
-end
-local script={}
-function script.OnUpdate()
-local hero,item=localToggleItem()
-if not item then
-reportSupport(hero,item,"lookup")
-if state.item then
-local formerHero=Heroes.GetLocal()
-local death=formerHero and not Entity.IsAlive(formerHero)
-trace(death and"hero_died"or"item_lost",GameRules.GetGameTime(),
-death and 0 or(state.healthSample and state.healthSample.health or 0))
-reset()
-end
-return
-end
-local now=GameRules.GetGameTime()
-track(hero,item,now)
-if GameRules.IsPaused()then reportSupport(hero,item,"paused");return end
-local enabled=isEnabled()
-local active=Ability.GetToggleState(item)
-local health,maxHealth=Entity.GetHealth(hero),Entity.GetMaxHealth(hero)
-if state.recovery then
-local elapsed=now-state.recovery.started
-if elapsed>=MIN_RECOVERY_TIME and maxHealth>=state.recovery.targetHealth-1 then
-local measured=elapsed
-state.recoveryEstimate=0.7*state.recoveryEstimate+0.3*measured
-trace("recovered",now,health)
-state.recovery=nil
-elseif now>=state.recovery.deadline then
-trace("recovery_timeout",now,health)
-state.recovery=nil
-end
-end
-observe(hero,active,now,health,maxHealth)
-if enabled then updateNotice()else state.lastDisplayedThreshold,state.notice=nil,nil end
-local openingHandled=emergencyAutoEnable(hero,item,active,enabled,now,health,maxHealth)
-reportSupport(hero,item,"update")
-if openingHandled then return end
-if state.pending and(not state.cycle or not state.cycle.offSent)
-and(active or now>=state.pending.deadline or not enabled)then
-replayCast(hero)
-return
-end
-if state.cycle then
-updateCycle(hero,item,active,enabled,now,health,maxHealth)
-return
-end
-if enabled and active and not state.pending and emergencySupport(hero,health,now)then return end
-local startAllowed=canStartCycle(now,health)
-local waiting=enabled and active and health<=threshold()and not startAllowed
-if waiting and not state.waiting then trace("waiting_impact",now,health)end
-state.waiting=waiting
-if state.pending or state.recovery or not enabled or not active or now<state.nextCycleAt or not startAllowed
-or not canUseItems(hero)or not canCast(hero,item)then
-return
-end
-state.cycle={deadline=now+CYCLE_TIMEOUT,nextOrderAt=now,onAttempts=0}
-if ui.cancelAttack:Get()and state.estimatedDamage<health and NPC.IsAttacking(hero)then
-local player=Players.GetLocal()
-if player then
-Player.HoldPosition(player,hero)
-state.cycle.nextOrderAt=now+TOGGLE_INTERVAL
-return
-end
-end
-updateCycle(hero,item,active,enabled,now,health,maxHealth)
-end
-local function rememberAttack(source,now,travel,damage)
-local attacksPerSecond=NPC.GetAttacksPerSecond(source)
-if attacksPerSecond<=0 then return end
-local interval=1/attacksPerSecond
-local previous=state.attackCadence[source]
-local elapsed=previous and now-previous.launchAt
-if elapsed and elapsed<TOGGLE_COOLDOWN then return end
-local confirmed=elapsed and elapsed>=interval*0.65 and elapsed<=interval*1.55
-if confirmed then interval=(interval+elapsed)/2 end
-state.attackCadence[source]={
-launchAt=now,
-interval=interval,
-travel=travel,
-damage=damage,
-confirmed=confirmed,
-range=NPC.GetAttackRange(source)+NPC.GetAttackRangeBonus(source)+80,
-}
-end
-function script.OnProjectile(projectile)
-local hero,item=localToggleItem()
-local source=projectile.source
-if not item or projectile.target~=hero or not source or not projectile.moveSpeed or projectile.moveSpeed<=0
-or Entity.IsSameTeam(source,hero)then
-return
-end
-local now=GameRules.GetGameTime()
-track(hero,item,now)
-local physical=NPC.GetArmorDamageMultiplier(hero)
-local isPoisonAttack=projectile.ability and Ability.GetName(projectile.ability)==VIPER_POISON
-local isAttack=projectile.isAttack or isPoisonAttack
-if isPoisonAttack then state.lastViperProjectile={source=source,time=now}end
-local damage=0
-if isAttack then
-damage=NPC.GetTrueMaximumDamage(source)*physical
-elseif projectile.ability then
-damage=spellDamage(hero,projectile.ability,physical)
-end
-local distance=Entity.GetAbsOrigin(source):Distance2D(Entity.GetAbsOrigin(hero))
-local travel=distance/projectile.moveSpeed
-if isAttack then rememberAttack(source,now,travel,damage)end
-local key=projectile.handle~=0 and projectile.handle or projectile.particleSystemHandle
-local shot={
-impactAt=now+travel,
-damage=damage,
-source=source,
-ability=projectile.ability,
-attack=isAttack,
-poisonAttack=isPoisonAttack,
-}
-state.openingShotSerial=(state.openingShotSerial or 0)+1
-shot.openingSerial=state.openingShotSerial
-state.projectiles[key and key~=0 and key or shot]=shot
-state.nextScanAt=math.min(now,state.nextScanAt)
-end
-function script.OnEntityHurt(event)
-local hero,item=localToggleItem()
-if not item or event.target~=hero or not event.source or(event.damage or 0)<=0 or Entity.IsSameTeam(event.source,hero)then
-return
-end
-local now=GameRules.GetGameTime()
-track(hero,item,now)
-state.hurtEvents=(state.hurtEvents or 0)+1
-if isEnabled()and ui.safeEnable:Get()and not Ability.GetToggleState(item)
-and not state.cycle and not state.recovery and not state.pending and not state.emergencyOpening then
-state.lastOffDamage={time=now,serial=state.hurtEvents}
-end
-recordDamage(event.damage,now)
-if event.ability and Ability.GetName(event.ability)==VIPER_POISON then
-if not state.lastPoisonTick or now-state.lastPoisonTick>0.3 then recordPoisonTick(now)end
-else
-acknowledgeProjectile(event.source,event.ability,false,now)
-end
-end
-local function poisonApplied(entity,modifier)
-if entity~=state.hero or Modifier.GetName(modifier)~=VIPER_POISON_MODIFIER then return end
-local stacks=Modifier.GetStackCount(modifier)
-local expiry=Modifier.GetDieTime(modifier)
-local previous=state.poisonApplication
-if not previous or stacks>previous.stacks or expiry>previous.expiry+0.01 then
-local now=GameRules.GetGameTime()
-local source=Modifier.GetCaster(modifier)
-if source then acknowledgeProjectile(source,nil,true,now)end
-state.nextScanAt=math.min(now,state.nextScanAt)
-end
-state.poisonApplication={stacks=stacks,expiry=expiry}
-end
-script.OnModifierCreate=poisonApplied
-script.OnModifierUpdate=poisonApplied
-function script.OnPrepareUnitOrders(order)
-local hero,item=localToggleItem()
-if not item or order.npc~=hero or not order.player or order.queue or GameRules.IsPaused()then
-return true
-end
-local now=GameRules.GetGameTime()
-track(hero,item,now)
-local previous=state.pending
-state.pending=nil
-if state.emergencyOpening or not isEnabled()or not castOrders[order.order]or not order.ability or Ability.GetToggleState(item)
-or Ability.GetOwner(order.ability)~=hero then
-return true
-end
-local name=Ability.GetName(order.ability)
-if not preCastNames[name]or not ui.beforeCast:Get(name)or not canUseItems(hero)or not canCast(hero,item)then
-return true
-end
-if name=="item_bottle"and Bottle.GetRuneType(order.ability)~=Enum.RuneType.DOTA_RUNE_ILLUSION then
-return true
-end
-local deadline=previous and previous.deadline or now+CAST_WAIT
-if now>=deadline then return true end
-state.pending={
-deadline=deadline,
-order={
-player=order.player,
-order=order.order,
-target=order.target,
-position=order.position,
-ability=order.ability,
-queue=order.queue,
-showEffects=order.showEffects,
-},
-}
-if not previous and not state.cycle then
-Ability.Toggle(item,false,false,true)
-end
-return false
-end
-local fonts={
-normal=Render.LoadFont("Inter",Enum.FontCreate.FONTFLAG_ANTIALIAS,Enum.FontWeight.NORMAL),
-bold=Render.LoadFont("Inter",Enum.FontCreate.FONTFLAG_ANTIALIAS,Enum.FontWeight.BOLD),
-icon=Render.LoadFont("FontAwesomeEx",Enum.FontCreate.FONTFLAG_ANTIALIAS,400),
-}
-local corners=Enum.DrawFlags.RoundCornersAll
-local pill={
-x=Config.ReadFloat(CONFIG,"pill_x",0.5),
-y=Config.ReadFloat(CONFIG,"pill_y",0.09),
-alpha=0,
-contentAlpha=1,
-background=184,
-mode="status",
-}
-local colors={
-accent={239,59,59},
-normal={245,245,245},
-label={175,175,175},
-good={111,214,111},
-mid={236,190,84},
-bad={232,98,90},
-}
-local function rgba(rgb,alpha)
-return Color(rgb[1],rgb[2],rgb[3],math.floor(alpha+0.5))
-end
-local function survivalChance(hero)
-if not hero then return 0 end
-local health=Entity.GetHealth(hero)
-if health<=0 then return 0 end
-local budget=math.min(health,threshold())
-if state.nextImpact and state.nextImpact>=state.now-PROJECTILE_GRACE and state.nextImpactDamage>=budget then
-return 0
-end
-local damage=state.estimatedDamage
-if damage<=0 then return 100 end
-local ratio=damage/math.max(1,budget)
-local base=100/(1+math.exp(11*(ratio-1)))
-local timing=math.max(0.3,math.min(1,1-(state.commandWindow-0.15)*1.2))
-return math.max(1,math.floor(base*timing+0.5))
-end
-local function pillParts(compact,displayedChance,chance)
-if pill.mode=="notice"and pill.notice then
-local parts={{font=fonts.icon,text=pill.notice.glyph,color=colors.accent,gap=8}}
-if not compact then
-parts[# parts+1]={
-font=fonts.normal,
-text=russian and"Toggle threshold set to"or"Toggle threshold set to",
-color=colors.label,
-gap=5,
-}
-end
-parts[# parts+1]={font=fonts.bold,text=tostring(pill.notice.value),color=colors.normal}
-return parts
-end
-local parts={{font=fonts.icon,text="\u{f21e}",color=colors.accent,gap=8}}
-if not compact then
-parts[# parts+1]={font=fonts.normal,text=russian and"Toggle HP"or"Toggle HP",color=colors.label,gap=5}
-end
-parts[# parts+1]={font=fonts.bold,text=tostring(threshold()),color=colors.normal,gap=10}
-if ui.survival:Get()then
-parts[# parts+1]={separator=true,gap=10}
-if not compact then
-parts[# parts+1]={font=fonts.normal,text=russian and"Survival chance"or"Survival chance",color=colors.label,gap=5}
-end
-local color=chance<25 and colors.bad or chance<60 and colors.mid or colors.good
-parts[# parts+1]={font=fonts.bold,text=("%d%%"):format(displayedChance),color=color}
-if chance<25 then
-parts[# parts].gap=5
-parts[# parts+1]={font=fonts.icon,text=chance==0 and"\u{f54c}"or"\u{f071}",color=color}
-end
-end
-return parts
-end
-function script.OnDraw()
-local dt=math.max(0,math.min(0.1,GlobalVars.GetAbsFrameTime()))
-state.viewClock=state.viewClock+dt
-local hero,item=localToggleItem()
-local visible=item and isEnabled()and ui.indicator:Get()
-pill.alpha=pill.alpha+((visible and 1 or 0)-pill.alpha)*(1-math.exp(-dt*18))
-if not visible and pill.alpha<0.01 then
-pill.alpha,pill.width,pill.bounds=0,nil,nil
-pill.chance=nil
-return
-end
-local notice=state.notice
-local wanted=notice and ui.notices:Get()and state.viewClock<notice.expires and"notice"or"status"
-if wanted=="notice"then pill.notice=notice end
-local modeChanged=wanted~=pill.mode
-pill.contentAlpha=pill.contentAlpha+((modeChanged and 0 or 1)-pill.contentAlpha)*(1-math.exp(-dt*30))
-if modeChanged and pill.contentAlpha<0.05 then pill.mode=wanted end
-local primary=Menu.Style("primary")
-if primary then colors.accent={primary.r,primary.g,primary.b}end
-local targetBackground=pill.mode=="notice"and 220 or 184
-pill.background=pill.background+(targetBackground-pill.background)*(1-math.exp(-dt*12))
-local scale=ui.pillScale:Get()/100
-local height=math.floor(17*scale+0.5)*2
-local chance=survivalChance(hero)
-pill.chance=pill.chance or chance
-pill.chance=pill.chance+(chance-pill.chance)*(1-math.exp(-dt*8))
-if math.abs(chance-pill.chance)<0.5 then pill.chance=chance end
-local parts=pillParts(ui.pillCompact:Get(),math.floor(pill.chance+0.5),chance)
-local targetWidth=26*scale
-for _,part in ipairs(parts)do
-part.size=(part.font==fonts.icon and 14 or 13)*scale
-part.extent=part.separator and Vec2(1,16*scale)or Render.TextSize(part.font,part.size,part.text)
-targetWidth=targetWidth+part.extent.x+(part.gap or 0)*scale
-end
-if not pill.width then pill.width=targetWidth end
-pill.width=pill.width+(targetWidth-pill.width)*(1-math.exp(-dt*20))
-local screen=Render.ScreenSize()
-if pill.drag then
-local mx,my=Input.GetCursorPos()
-pill.x=math.max(0,math.min(1,(mx-pill.drag.dx)/screen.x))
-pill.y=math.max(0,math.min(1,(my-pill.drag.dy)/screen.y))
-end
-local x=math.max(0,math.min(screen.x-pill.width,screen.x*pill.x-pill.width/2))
-local y=math.max(0,math.min(screen.y-height,screen.y*pill.y))
-local topLeft,bottomRight=Vec2(x,y),Vec2(x+pill.width,y+height)
-pill.bounds=visible and{x=x,y=y,w=pill.width,h=height}or nil
-local rounding=6*scale
-if ui.pillBlur:Get()then Render.Blur(topLeft,bottomRight,1,pill.alpha*pill.alpha,rounding,corners)end
-Render.FilledRect(topLeft,bottomRight,rgba({22,22,22},pill.alpha*pill.background),rounding,corners)
-Render.Rect(topLeft,bottomRight,rgba({38,38,38},pill.alpha*255),rounding,corners,1)
-Render.FilledRect(Vec2(x,y+8*scale),Vec2(x+2.5*scale,y+height-8*scale),
-rgba(colors.accent,pill.alpha*255),scale,corners)
-local cursor=x+12*scale
-local center=y+height/2
-local opacity=pill.contentAlpha*pill.alpha*255
-Render.PushClip(topLeft,bottomRight,true)
-for _,part in ipairs(parts)do
-local pos=Vec2(cursor,center-part.extent.y/2)
-if part.separator then
-Render.FilledRect(pos,Vec2(pos.x+1,pos.y+part.extent.y),rgba({44,44,48},opacity))
-else
-Render.Text(part.font,part.size,part.text,pos,rgba(part.color,opacity))
-end
-cursor=cursor+part.extent.x+(part.gap or 0)*scale
-end
-Render.PopClip()
-end
-function script.OnKeyEvent(event)
-if event.key~=Enum.ButtonCode.KEY_MOUSE1 then return true end
-local bounds=pill.bounds
-if event.event==Enum.EKeyEvent.EKeyEvent_KEY_DOWN and bounds and not Input.IsInputCaptured()
-and Input.IsCursorInRect(bounds.x,bounds.y,bounds.w,bounds.h)then
-local mx,my=Input.GetCursorPos()
-pill.drag={dx=mx-(bounds.x+bounds.w/2),dy=my-bounds.y}
-return false
-end
-if event.event==Enum.EKeyEvent.EKeyEvent_KEY_UP and pill.drag then
-pill.drag=nil
-Config.WriteFloat(CONFIG,"pill_x",pill.x)
-Config.WriteFloat(CONFIG,"pill_y",pill.y)
-return false
-end
-return true
-end
-function script.OnGameEnd()
-reset()
-end
-script.__nexusStatus=function()
-local hero,item=localToggleItem()
-if not item then return NX.L("等待可用装备 · 臂章 / 战靴","Waiting for usable Armlet / Sabatons")end
-return(Ability.GetName(item)==ARMLET and NX.L("臂章","Armlet")or NX.L("战靴","Sabatons")).."  /  "..NX.L("血量 ","HP ")..tostring(Entity.GetHealth(hero)).."  /  "..NX.L("切换血线 ","Toggle HP ")..tostring(threshold()).."  /  "..(Ability.GetToggleState(item)and NX.L("装备已开启","Item ON")or NX.L("装备已关闭","Item OFF"))
-end
-return script
-end)
 NX.add("icewall","Ice Wall Assist","Precision routes for Invoker.","v3.27",function(Menu,Input)
 local script={}
 local C={position=100,angle=8,timeout=25,range=800,
@@ -2807,14 +1767,14 @@ end)()
 Mod.ModelFactory=(function()
 return function(V2)
 local M={}
-local kinds={move=true,pull1=true,pull2=true,wall=true,hammer=true,alacrity_attack=true,attack=true,attack_walk=true}
+local kinds={move=true,pull1=true,pull2=true,wall=true,hammer=true,alacrity_attack=true,attack=true,attack_walk=true,vision=true}
 local function finite(n)return type(n)=="number"and n==n and math.abs(n)<math.huge end
 local function coord(p)return(type(p)=="table"or type(p)=="userdata")and finite(p.x)and finite(p.y)and finite(p.z)and math.abs(p.x)<=20000 and math.abs(p.y)<=20000 and math.abs(p.z)<=5000 end
 local function cp(p)return{x=p.x,y=p.y,z=p.z}end
 local function dist(a,b)return math.sqrt((a.x-b.x)^2+(a.y-b.y)^2)end
 local function raw(r)
 local v={enabled=r.enabled~=false,radius=r.radius,nextId=r.nextId,trigger=cp(r.trigger),steps={}}
-for i,s in ipairs(r.steps)do v.steps[i]={id=s.id,kind=s.kind,pos=cp(s.pos),yaw=s.yaw,legacyStand=s.legacyStand==true}end
+for i,s in ipairs(r.steps)do v.steps[i]={id=s.id,kind=s.kind,pos=cp(s.pos),yaw=s.yaw,legacyStand=s.legacyStand==true,checkRadius=s.checkRadius,emptyTarget=s.emptyTarget}end
 return v
 end
 function M.validate(r)
@@ -2830,6 +1790,15 @@ if s.legacyStand and s.kind~="alacrity_attack"then return false,"invalid legacy 
 if dist(s.pos,r.trigger)>r.radius+0.001 then return false,"module exceeds trigger placement radius"end
 end
 if walls<1 then return false,"keep at least one Ice Wall"end
+for i,s in ipairs(r.steps)do
+if s.kind=="vision"then
+if not finite(s.checkRadius)or s.checkRadius<150 or s.checkRadius>1500 then return false,"invalid vision radius"end
+if not finite(s.emptyTarget)or s.emptyTarget%1~=0 or s.emptyTarget<0 then return false,"invalid empty target"end
+if s.emptyTarget~=0 then local found=false;for j=i+1,# r.steps do if r.steps[j].id==s.emptyTarget then found=true;break end end
+if not found then return false,"vision target must be a later existing step; change target before delete/reorder"end
+end
+elseif s.checkRadius~=nil or s.emptyTarget~=nil then return false,"vision fields on non-vision step"end
+end
 return true
 end
 local function checked(r)local ok,err=M.validate(r);if not ok then return nil,err end;return r end
@@ -2843,7 +1812,7 @@ function M.add(r,kind,pos,yaw,index)
 local a,e=M.clone(r);if not a then return nil,e end
 index=index or# a.steps+1
 if not kinds[kind]or not coord(pos)or type(index)~="number"or index%1~=0 or index<1 or index># a.steps+1 then return nil,"invalid add"end
-table.insert(a.steps,index,{id=a.nextId,kind=kind,pos=cp(pos),yaw=kind=="wall"and yaw or nil});a.nextId=a.nextId+1;return checked(a)
+table.insert(a.steps,index,{id=a.nextId,kind=kind,pos=cp(pos),yaw=kind=="wall"and yaw or nil,checkRadius=kind=="vision"and 450 or nil,emptyTarget=kind=="vision"and 0 or nil});a.nextId=a.nextId+1;return checked(a)
 end
 function M.remove(r,id)local a,e=M.clone(r);if not a then return nil,e end;local i=find(a,id);if not i then return nil,"unknown module"end;table.remove(a.steps,i);return checked(a)end
 function M.reorder(r,id,index)
@@ -2855,6 +1824,11 @@ function M.movePoint(r,id,pos,yaw)
 local a,e=M.clone(r);if not a then return nil,e end;local _,node=find(a,id)
 if not node or not coord(pos)then return nil,"invalid point"end
 node.pos=cp(pos);if yaw~=nil then if node.kind~="wall"or not finite(yaw)then return nil,"invalid yaw"end;node.yaw=yaw%360 end;return checked(a)
+end
+function M.setVision(r,id,radius,target)
+local a,e=M.clone(r);if not a then return nil,e end;local _,node=find(a,id)
+if not node or node.kind~="vision"then return nil,"select vision check"end
+node.checkRadius=radius;node.emptyTarget=target;return checked(a)
 end
 function M.moveTrigger(r,pos)local a,e=M.clone(r);if not a then return nil,e end;if not coord(pos)then return nil,"invalid trigger"end;a.trigger=cp(pos);return checked(a)end
 function M.setRadius(r,radius)local a,e=M.clone(r);if not a then return nil,e end;a.radius=radius;return checked(a)end
@@ -2874,11 +1848,16 @@ group.radius=radius;return checked(group)
 end
 function M.encode(groups)
 if type(groups)~="table"or# groups<1 or# groups>64 then return nil,"invalid groups"end
-local rows={"IWAM3"}
+local hasVision=false;for _,r in ipairs(groups)do for _,node in ipairs(r.steps)do if node.kind=="vision"then hasVision=true end end end
+local rows={hasVision and"IWAM4"or"IWAM3"}
 for _,r in ipairs(groups)do
 local ok,e=M.validate(r);if not ok then return nil,e end
 local f={string.format("%d,%.6f,%d,%.6f,%.6f,%.6f",r.enabled==false and 0 or 1,r.radius,r.nextId,r.trigger.x,r.trigger.y,r.trigger.z)}
-for _,s in ipairs(r.steps)do f[# f+1]=string.format("%d,%s,%.6f,%.6f,%.6f,%s,%d",s.id,s.kind,s.pos.x,s.pos.y,s.pos.z,s.yaw and string.format("%.6f",s.yaw%360)or"-",s.legacyStand and 1 or 0)end
+for _,s in ipairs(r.steps)do
+local row=string.format("%d,%s,%.6f,%.6f,%.6f,%s,%d",s.id,s.kind,s.pos.x,s.pos.y,s.pos.z,s.yaw and string.format("%.6f",s.yaw%360)or"-",s.legacyStand and 1 or 0)
+if s.kind=="vision"then row=row..string.format(",%.6f,%d",s.checkRadius,s.emptyTarget)end
+f[# f+1]=row
+end
 rows[# rows+1]=table.concat(f,"|")
 end
 return table.concat(rows,";")
@@ -2889,7 +1868,8 @@ if text:sub(1,6)=="IWAM2;"then
 local prior,e=V2.decode(text);if not prior then return nil,e end
 local out={};for i,r in ipairs(prior)do local a,err=migrate(r);if not a then return nil,err end;out[i]=a end;return out
 end
-if text:sub(1,6)~="IWAM3;"then return nil,"invalid header"end
+local is4=text:sub(1,6)=="IWAM4;"
+if not is4 and text:sub(1,6)~="IWAM3;"then return nil,"invalid header"end
 local out={}
 for row in(text:sub(7)..";"):gmatch("(.-);")do
 local f={};for x in(row.."|"):gmatch("(.-)|")do f[# f+1]=x end
@@ -2897,9 +1877,10 @@ local enabled,radius,id,x,y,z=(f[1]or""):match("^(%d+),([^,]+),(%d+),([^,]+),([^
 if enabled~="0"and enabled~="1"then return nil,"invalid group"end
 local r={enabled=enabled=="1",radius=tonumber(radius),nextId=tonumber(id),trigger={x=tonumber(x),y=tonumber(y),z=tonumber(z)},steps={}}
 for i=2,# f do
-local sid,kind,sx,sy,sz,yaw,legacy=f[i]:match("^(%d+),([^,]+),([^,]+),([^,]+),([^,]+),([^,]+),([01])$")
-if not sid or(kind~="wall"and yaw~="-")then return nil,"invalid module record"end
-r.steps[# r.steps+1]={id=tonumber(sid),kind=kind,pos={x=tonumber(sx),y=tonumber(sy),z=tonumber(sz)},yaw=yaw~="-"and tonumber(yaw)or nil,legacyStand=legacy=="1"}
+local sid,kind,sx,sy,sz,yaw,legacy,rad,target=f[i]:match("^(%d+),([^,]+),([^,]+),([^,]+),([^,]+),([^,]+),([01]),([^,]+),(%d+)$")
+if not sid then sid,kind,sx,sy,sz,yaw,legacy=f[i]:match("^(%d+),([^,]+),([^,]+),([^,]+),([^,]+),([^,]+),([01])$")end
+if not sid or(kind~="wall"and yaw~="-")or(kind=="vision"and(not is4 or not rad))or(kind~="vision"and rad)then return nil,"invalid module record"end
+r.steps[# r.steps+1]={id=tonumber(sid),kind=kind,pos={x=tonumber(sx),y=tonumber(sy),z=tonumber(sz)},yaw=yaw~="-"and tonumber(yaw)or nil,legacyStand=legacy=="1",checkRadius=rad and tonumber(rad)or nil,emptyTarget=target and tonumber(target)or nil}
 end
 local ok,e=M.validate(r);if not ok then return nil,e end;out[# out+1]=r;if# out>64 then return nil,"too many groups"end
 end
@@ -2910,12 +1891,12 @@ end
 end)()
 Mod.Runner=(function()
 local Runner={};Runner.__index=Runner
-local allowed={move=true,pull1=true,pull2=true,wall=true,hammer=true,alacrity_attack=true,attack=true,attack_walk=true}
+local allowed={move=true,pull1=true,pull2=true,wall=true,hammer=true,alacrity_attack=true,attack=true,attack_walk=true,vision=true}
 local function finite(x)return type(x)=="number"and x==x and math.abs(x)<math.huge end
 local function snapshot(route)
 local result={steps={}}
 for i,s in ipairs(route.steps)do
-result.steps[i]={id=s.id,kind=s.kind,pos={x=s.pos.x,y=s.pos.y,z=s.pos.z},yaw=s.yaw,legacyStand=s.legacyStand==true}
+result.steps[i]={id=s.id,kind=s.kind,pos={x=s.pos.x,y=s.pos.y,z=s.pos.z},yaw=s.yaw,legacyStand=s.legacyStand==true,checkRadius=s.checkRadius,emptyTarget=s.emptyTarget}
 end
 return result
 end
@@ -2940,7 +1921,7 @@ if not allowed[kind]or not finite(value)or value<=0 then return nil,"invalid ste
 timeouts[kind]=value
 end
 end
-return setmetatable({route=snapshot(route),handlers=handlers,index=0,phase="ready",timeout=t,timeouts=timeouts},Runner)
+return setmetatable({route=snapshot(route),handlers=handlers,index=0,phase="ready",timeout=t,timeouts=timeouts,neutralConfirmed=false},Runner)
 end
 function Runner:cancel(reason)
 if self.phase=="done"or self.phase=="failed"or self.phase=="cancelled"then return end
@@ -2959,24 +1940,37 @@ if type(h.cancel)=="function"then pcall(h.cancel,current,reason)end
 end
 self.phase="failed";self.reason=tostring(reason or"step failed")
 end
+function Runner:emptyBranch(step)
+local target=step.emptyTarget
+if target==0 then self.phase="done";self.reason="no visible neutrals: route ended";return end
+for j=self.index+1,# self.route.steps do if self.route.steps[j].id==target then self.jumpIndex=j;self.phase="ready";self.reason="no visible neutrals: jump";return end end
+self:fail("invalid vision jump target")
+end
 function Runner:tick(now)
 if self.phase=="done"or self.phase=="failed"or self.phase=="cancelled"then return self.phase,self.reason end
 if not finite(now)then self:fail("invalid clock");return self.phase,self.reason end
 if self.lastNow and now<self.lastNow then self:fail("clock moved backwards");return self.phase,self.reason end
 self.lastNow=now
 if self.phase=="ready"then
-local prev=self.route.steps[self.index];local nextStep=self.route.steps[self.index+1]
+local prev=self.route.steps[self.index];local nextStep=self.route.steps[self.jumpIndex or(self.index+1)]
 if prev and prev.kind=="wall"and nextStep and nextStep.kind=="hammer"then
 local wall=self.handlers.wall;local ready=wall and wall.hammerReadyAt and wall.hammerReadyAt()
 if finite(ready)and now<ready then return self.phase,self.reason end
 end
-self.index=self.index+1
+self.index=self.jumpIndex or(self.index+1);self.jumpIndex=nil
 local step=self.route.steps[self.index]
 if not step then self.phase="done";self.reason="route complete";return self.phase,self.reason end
+if step.kind=="wall"and not self.neutralConfirmed then
+self.blockedBeforeBegin=true;self:fail("Ice Wall blocked: no successful Check Neutrals in this run")
+return self.phase,self.reason
+end
 self.phase="running";self.startedAt=now
 local ok,status,reason=pcall(self.handlers[step.kind].begin,step,now)
 if not ok then self:fail("begin error: "..tostring(status));return self.phase,self.reason end
-if status=="done"then self.phase="ready"
+if status=="done"then
+if step.kind=="vision"then self.neutralConfirmed=true end
+self.phase="ready"
+elseif status=="empty"and step.kind=="vision"then self:emptyBranch(step)
 elseif status=="fail"then self:fail(reason)
 elseif status~="pending"then self:fail("invalid begin result")end
 return self.phase,self.reason
@@ -2985,7 +1979,9 @@ local step=self.route.steps[self.index]
 if now-self.startedAt>(self.timeouts[step.kind]or self.timeout)then self:fail("step timeout: "..step.kind);return self.phase,self.reason end
 local ok,status,reason=pcall(self.handlers[step.kind].tick,step,now)
 if not ok then self:fail("tick error: "..tostring(status));return self.phase,self.reason end
-if status=="done"then self.phase="ready"
+if status=="done"then
+if step.kind=="vision"then self.neutralConfirmed=true end
+self.phase="ready"
 elseif status=="fail"then self:fail(reason)
 elseif status~="pending"then self:fail("invalid tick result")end
 return self.phase,self.reason
@@ -3104,11 +2100,55 @@ local groups=clone(self.groups);local new,why=Model.reorder(groups[self.groupInd
 if not new then self.message=why;return false end
 groups[self.groupIndex]=new;cancelDrag(self);return persist(self,groups)
 end
+function E:setVision(radius,target)
+local ok,err=editable(self);if not ok then self.message=err;return false end
+local groups=clone(self.groups);local new,why=Model.setVision(groups[self.groupIndex],self.moduleId,radius,target)
+if not new then self.message=why;return false end
+groups[self.groupIndex]=new;return persist(self,groups)
+end
 function E:setRadius(radius)
 local ok,err=editable(self);if not ok then self.message=err;return false end
 local groups=clone(self.groups);local new,why=Model.setRadius(groups[self.groupIndex],radius)
 if not new then self.message=why;return false end
 groups[self.groupIndex]=new;cancelDrag(self);return persist(self,groups)
+end
+local function bareVariant(g,src)
+src=src or g
+return{enabled=g.enabled,radius=g.radius,trigger=g.trigger,nextId=src.nextId,steps=src.steps}
+end
+function E:variantCount()return Model.variantCount(self.groups[self.groupIndex])end
+function E:switchVariant(index)
+local ok,err=editable(self);if not ok then self.message=err;return false end
+local groups=clone(self.groups);local g=groups[self.groupIndex];local n=Model.variantCount(g)
+if type(index)~="number"or index%1~=0 or index<1 or index>n then self.message="Invalid version";return false end
+if index==(g.activeVariant or 1)then return true end
+g.variants[g.activeVariant]=Model.clone(bareVariant(g))
+local chosen=Model.clone(bareVariant(g,g.variants[index]))
+g.steps=chosen.steps;g.nextId=chosen.nextId;g.activeVariant=index
+if not persist(self,groups)then return false end
+cancelDrag(self);self.moduleId=0;self.message="Version "..index.." selected";return true
+end
+function E:copyVariant()
+local ok,err=editable(self);if not ok then self.message=err;return false end
+local groups=clone(self.groups);local g=groups[self.groupIndex]
+if Model.variantCount(g)>=8 then self.message="Version limit: 8";return false end
+if not g.variants then g.variants={Model.clone(bareVariant(g))};g.activeVariant=1 end
+g.variants[g.activeVariant]=Model.clone(bareVariant(g))
+g.variants[# g.variants+1]=Model.clone(bareVariant(g))
+g.activeVariant=# g.variants
+if not persist(self,groups)then return false end
+cancelDrag(self);self.moduleId=0;self.message="Copied to version "..g.activeVariant;return true
+end
+function E:deleteVariant()
+local ok,err=editable(self);if not ok then self.message=err;return false end
+local groups=clone(self.groups);local g=groups[self.groupIndex];local n=Model.variantCount(g)
+if n<=1 then self.message="Keep at least one version";return false end
+local active=g.activeVariant;table.remove(g.variants,active)
+local nextIndex=math.min(active,# g.variants);local chosen=Model.clone(bareVariant(g,g.variants[nextIndex]))
+g.steps=chosen.steps;g.nextId=chosen.nextId;g.activeVariant=nextIndex
+if# g.variants==1 then g.variants=nil;g.activeVariant=nil end
+if not persist(self,groups)then return false end
+cancelDrag(self);self.moduleId=0;self.message="Version deleted";return true
 end
 function E:directionPoint(node)
 if not node or node.kind~="wall"then return nil end
@@ -3123,7 +2163,7 @@ for i,g in ipairs(groups)do out.triggers[# out.triggers+1]={group=i,pos=g.trigge
 return out
 end
 local g=groups[self.groupIndex];local marks={}
-for i,node in ipairs(g.steps)do marks[# marks+1]={id=node.id,kind=node.kind,pos=node.pos,yaw=node.yaw,order=i,selected=node.id==self.moduleId}end
+for i,node in ipairs(g.steps)do marks[# marks+1]={id=node.id,kind=node.kind,pos=node.pos,yaw=node.yaw,checkRadius=node.checkRadius,order=i,selected=node.id==self.moduleId}end
 local selected=find(g,self.moduleId)
 local triggers={}
 for i,group in ipairs(groups)do triggers[# triggers+1]={group=i,pos=group.trigger,enabled=group.enabled~=false,selected=i==self.groupIndex,handleSelected=i==self.groupIndex and self.moduleId==0}end
@@ -3184,9 +2224,9 @@ end
 end)()
 Mod.Window=(function()
 return function(E,ctx)
-local W={x=20,y=145,w=390,h=590,first=1,visible=8,drag=nil,swallow=false,pendingRelease=false,font=nil,confirm=nil}
-local names={move="Move to Point",pull1="Pull",pull2="Pull",wall="Ice Wall",hammer="Meteor Hammer / Starforge",alacrity_attack="Alacrity + Attack",attack="Attack Ground",attack_walk="Orbwalk + Attack"}
-local choices={"move","pull1","wall","hammer","alacrity_attack","attack","attack_walk"}
+local W={x=20,y=145,w=390,h=650,first=1,visible=8,drag=nil,swallow=false,pendingRelease=false,font=nil,confirm=nil}
+local names={move="Move to Point",pull1="Pull",pull2="Pull",wall="Ice Wall",hammer="Meteor Hammer / Starforge",alacrity_attack="Alacrity + Attack",attack="Attack Ground",attack_walk="Orbwalk + Attack",vision="Check Neutrals"}
+local choices={"move","pull1","wall","hammer","alacrity_attack","attack","attack_walk","vision"}
 local function time()return type(ctx.now)=="function"and ctx.now()or 0 end
 local function group()return E.groups[E.groupIndex]end
 local function inside(x,y,a,b,w,h)return x>=a and x<a+w and y>=b and y<b+h end
@@ -3201,19 +2241,36 @@ if Render and type(Render.Rect)=="function"then Render.Rect(Vec2(x,y),Vec2(x+w,y
 end
 local function text(s,x,y,c,size)if W.font then Render.Text(W.font,size or 13,s,Vec2(x,y),c or Color(231,238,251,255))end end
 local function button(label,x,y,w,h,active)
-local fill=active and Color(39,111,187,235)or Color(52,59,76,225)
-rect(x,y,w,h,fill,8);border(x,y,w,h,Color(150,172,207,35),8)
-text(label,x+8,y+5,active and Color(245,250,255,255)or Color(218,227,243,255),13)
+local mx,my=W.hoverX,W.hoverY;local hover=type(mx)=="number"and type(my)=="number"and inside(mx,my,x,y,w,h)
+local danger=label=="Stop"or label=="Del group"or label=="Del ver."or label=="Delete step (twice)"
+local fill=danger and(hover and Color(123,52,59,250)or Color(83,41,49,240))
+or active and(hover and Color(35,139,145,255)or Color(25,110,119,250))
+or hover and Color(52,78,91,250)or Color(38,53,65,240)
+rect(x,y,w,h,fill,6)
+border(x,y,w,h,active and Color(111,231,216,125)or hover and Color(136,203,211,100)or Color(147,184,196,35),6)
+text(label,x+8,y+5,active and Color(240,255,252,255)or Color(215,232,237,255),12)
 end
-local function card(node,index,x,y,selected,floating)
-local colors={wall=Color(100,190,255,255),pull1=Color(98,219,184,255),pull2=Color(98,219,184,255),move=Color(142,160,255,255),hammer=Color(255,185,106,255),alacrity_attack=Color(206,139,255,255),attack=Color(255,132,149,255),attack_walk=Color(255,132,149,255)}
+local function card(node,index,x,y,selected,floating,order,live)
+local colors={wall=Color(100,190,255,255),pull1=Color(98,219,184,255),pull2=Color(98,219,184,255),move=Color(142,160,255,255),hammer=Color(255,185,106,255),alacrity_attack=Color(206,139,255,255),attack=Color(255,132,149,255),attack_walk=Color(255,132,149,255),vision=Color(117,222,192,255)}
 local accent=colors[node.kind]or Color(155,190,255,255)
-rect(x,y,372,24,floating and Color(64,83,111,255)or selected and Color(50,75,108,248)or Color(40,46,61,240),7)
-border(x,y,372,24,floating and Color(172,218,255,155)or selected and Color(113,180,248,90)or Color(200,220,255,18),7)
-rect(x+6,y+5,3,14,accent,2)
-text(string.format("%02d",index),x+17,y+5,Color(148,169,195,255),12)
-text(names[node.kind]or node.kind,x+44,y+5,Color(242,246,255,255),13)
-text("::",x+347,y+4,Color(153,177,208,255),13)
+local mx,my=W.hoverX,W.hoverY;local hover=not floating and type(mx)=="number"and type(my)=="number"and inside(mx,my,x,y,372,24)
+local fill=floating and Color(54,80,95,255)or live and Color(20,91,90,248)or selected and Color(39,72,87,248)or hover and Color(38,57,68,248)or Color(27,39,49,242)
+rect(x,y,372,24,fill,6)
+border(x,y,372,24,live and Color(103,244,207,210)or floating and Color(160,228,229,170)or selected and Color(112,199,207,110)or Color(155,198,211,28),6)
+rect(x+6,y+5,3,14,live and Color(124,255,219,255)or accent,2)
+text(string.format("%02d",index),x+17,y+5,live and Color(161,255,224,255)or Color(146,178,188,255),12)
+text(names[node.kind]or node.kind,x+44,y+5,Color(235,246,246,255),12)
+if node.kind=="vision"and not floating then
+local target="END"
+for j,item in ipairs(order or group().steps)do if item.id==node.emptyTarget then target="STEP "..j;break end end
+rect(x+168,y+3,165,18,Color(26,81,84,245),4)
+border(x+168,y+3,165,18,Color(111,205,191,105),4)
+text("EMPTY > "..target.."  v",x+175,y+5,Color(187,237,220,255),12)
+elseif live and not floating then
+rect(x+277,y+3,56,18,Color(32,130,112,255),5)
+text("LIVE",x+288,y+5,Color(225,255,245,255),11)
+end
+text("::",x+347,y+4,Color(153,184,192,255),13)
 end
 local function rowIndex(y)
 local r=math.floor((y-(W.y+159))/26)+1
@@ -3227,31 +2284,63 @@ if not inside(mx,my,left-60,top-12,372+120,W.visible*26+24)then return nil end
 local row=math.max(1,math.min(W.visible,math.floor((my-top)/26)+1))
 return math.min(# g.steps,W.first+row-1)
 end
+local function popupData()
+local p=W.popup;local g=group()
+if not p or not g or p.group~=E.groupIndex or p.variant~=(g.activeVariant or 1)or E.moduleId~=p.id then W.popup=nil;return nil end
+local index;for i,n in ipairs(g.steps)do if n.id==p.id and n.kind=="vision"then index=i;break end end
+if not index then W.popup=nil;return nil end
+local opts={{id=0,label="END ROUTE"}}
+for i=index+1,# g.steps do local n=g.steps[i];opts[# opts+1]={id=n.id,label=string.format("STEP %d  %s",i,names[n.kind]or n.kind)}end
+local pages=math.max(1,math.ceil(# opts/6));p.page=math.max(1,math.min(p.page,pages))
+local px=W.x+176;local py=math.max(W.y+159,math.min(p.anchor+24,W.y+424))
+return p,opts,pages,px,py
+end
 local function confirm(key,fn)
 local t=time()
 if W.confirm and W.confirm.key==key and t<=W.confirm.untilAt then W.confirm=nil;fn()
 else W.confirm={key=key,untilAt=t+5};E.message="Click again within 5 seconds to confirm"end
 end
 function W:draw()
-if not E.debug or not group()then return end
+if not E.debug or not group()then self.popup=nil;return end
+local screen=safe(Render and Render.ScreenSize)
+if screen and type(screen.x)=="number"and type(screen.y)=="number"then
+self.x=math.max(0,math.min(self.x,screen.x-self.w));self.y=math.max(0,math.min(self.y,screen.y-self.h))
+end
 norm();if not self.font then self.font=Render.LoadFont("Arial",0,400)end
 local x,y=self.x,self.y;local g=group()
+self.hoverX,self.hoverY=pointer()
+local live=type(ctx.runtime)=="function"and ctx.runtime()or nil
+local same=live and live.group==E.groupIndex and live.variant==(g.activeVariant or 1)
+if same and live.step and not self.drag and not self.popup then
+local key=tostring(live.group)..":"..tostring(live.variant)..":"..tostring(live.index)..":"..tostring(live.step.id)
+if self.lastRunKey~=key then
+if live.index<self.first then self.first=live.index elseif live.index>=self.first+self.visible then self.first=live.index-self.visible+1 end
+norm();self.lastRunKey=key
+end
+elseif not same or not live then self.lastRunKey=nil end
 rect(x+2,y+10,self.w,self.h,Color(0,0,0,40),18)
 rect(x+1,y+5,self.w,self.h,Color(0,0,0,65),18)
 if Render and type(Render.Blur)=="function"then pcall(Render.Blur,Vec2(x,y),Vec2(x+self.w,y+self.h),0.6,0.5,18)end
-rect(x,y,self.w,self.h,Color(21,26,39,244),18);border(x,y,self.w,self.h,Color(188,210,255,48),18)
-rect(x+8,y+6,self.w-16,22,Color(40,48,66,235),9)
-text("ICE WALL  /  ROUTE EDITOR",x+18,y+10,Color(225,240,255,255),13)
-text("MOVE",x+342,y+10,Color(139,163,194,255),11)
+rect(x,y,self.w,self.h,Color(15,25,33,248),14);border(x,y,self.w,self.h,Color(125,184,194,65),14)
+rect(x+8,y+6,self.w-16,22,Color(29,46,55,248),6)
+rect(x+13,y+10,3,14,Color(91,223,199,255),2)
+text("ICE WALL  /  ROUTE EDITOR",x+22,y+10,Color(225,248,246,255),12)
+if live then
+local label=live.preparing and"PREPARING"or live.step and("LIVE "..live.index.."/"..live.total)or"RUNNING"
+rect(x+242,y+8,91,18,Color(22,93,89,245),5);text(label,x+249,y+11,Color(166,247,218,255),10)
+end
+text("DRAG",x+342,y+10,Color(149,187,193,255),11)
+rect(x+6,y+126,378,241,Color(18,30,39,180),8)
+rect(x+6,y+401,378,137,Color(18,30,39,150),8)
 button("<",x+8,y+34,28,26);button(">",x+40,y+34,28,26)
 text("Group "..E.groupIndex.." / "..# E.groups,x+75,y+39,Color(237,242,252,255))
-button("New",x+220,y+34,64,26);button("Delete",x+290,y+34,90,26)
+button("+ Group",x+220,y+34,64,26);button("Del group",x+290,y+34,90,26)
 button(g.enabled and"Enabled"or"Disabled",x+8,y+65,100,26,g.enabled)
 button("-",x+119,y+65,28,26);text("Limit "..math.floor(g.radius),x+152,y+70,Color(176,193,216,255))
-button("+",x+254,y+65,28,26);button("Run",x+290,y+65,90,26,true)
-button("TRIGGER  |  drag its map icon to reposition",x+8,y+98,372,27,E.moduleId==0)
-text("MODULES",x+10,y+133,Color(160,185,215,255),12)
-text("HOLD + DRAG TO REORDER",x+190,y+133,Color(130,155,188,255),11)
+button("+",x+254,y+65,28,26);button(live and"Stop"or"Run",x+290,y+65,90,26,not live)
+button("TRIGGER  |  select, then drag its map icon",x+8,y+98,372,27,E.moduleId==0)
+text("ROUTE STEPS",x+10,y+133,Color(168,210,211,255),12)
+text("SCROLL  /  HOLD + DRAG",x+205,y+133,Color(132,171,181,255),11)
 local display=g.steps
 local d=self.drag
 if d and d.kind=="row"and d.moved and d.validDrop and d.target then
@@ -3267,19 +2356,44 @@ if d and d.kind=="row"and d.moved and node.id==d.id then
 rect(x+8,ry,372,24,Color(57,102,148,75),7)
 border(x+8,ry,372,24,Color(112,190,255,135),7)
 text("DROP HERE",x+145,ry+5,Color(155,210,255,220),11)
-else card(node,index,x+8,ry,node.id==E.moduleId,false)end
+else card(node,index,x+8,ry,node.id==E.moduleId,false,display,same and live.step and live.step.id==node.id)end
 end
 end
 button("Page up",x+8,y+371,94,26);text(string.format("%d-%d / %d",self.first,math.min(# g.steps,self.first+self.visible-1),# g.steps),x+135,y+377)
 button("Page down",x+276,y+371,104,26)
-text("ADD MODULE",x+10,y+408,Color(160,185,215,255),12)
+text("ADD STEP",x+10,y+408,Color(168,210,211,255),12)
 for i,kind in ipairs(choices)do
 local col=(i-1)%2;local row=math.floor((i-1)/2)
 button(names[kind],x+8+col*188,y+428+row*27,184,24)
 end
-button("Delete selected (twice)",x+8,y+541,200,26)
+button("Delete step (twice)",x+8,y+541,200,26)
 button("Up",x+214,y+541,74,26);button("Down",x+294,y+541,86,26)
-text(tostring(E.message or"Ready"):sub(1,49),x+10,y+572,Color(167,196,228,255),12)
+local selected
+for i,node in ipairs(g.steps)do if node.id==E.moduleId and node.kind=="vision"then selected=node;break end end
+if selected then
+text("CHECK RADIUS",x+10,y+578,Color(176,193,216,255),12)
+button("-",x+228,y+572,32,24);text("R "..selected.checkRadius,x+265,y+578,Color(176,193,216,255),12);button("+",x+342,y+572,38,24)
+end
+button("<",x+8,y+599,30,24);button(">",x+42,y+599,30,24)
+text("Version "..tostring(g.activeVariant or 1).." / "..tostring(E:variantCount()),x+79,y+604,Color(192,217,236,255),12)
+button("Copy",x+210,y+599,74,24);button("Del ver.",x+290,y+599,90,24)
+local status=live and(live.step and("RUNNING  G"..live.group.."  |  STEP "..live.index.." / "..live.total)or(live.preparing and"PREPARING ICE WALL"or"RUNNING  |  NEXT STEP"))or tostring(E.message or"Ready")
+text(status:sub(1,49),x+10,y+626,live and Color(155,246,214,255)or Color(155,190,198,255),12)
+local pop,opts,pages,px,py=popupData()
+if pop then
+rect(px+3,py+5,202,190,Color(0,0,0,100),8)
+rect(px,py,202,190,Color(22,39,48,255),8);border(px,py,202,190,Color(111,205,191,160),8)
+text("EMPTY: JUMP TO",px+9,py+5,Color(187,237,220,255),12)
+for k=1,6 do
+local option=opts[(pop.page-1)*6+k]
+if option then
+local yy=py+23+(k-1)*23
+rect(px+5,yy,192,21,option.id==pop.target and Color(39,111,116,255)or Color(51,62,78,255),4)
+text(option.label:sub(1,26),px+9,yy+4,Color(235,243,246,255),12)
+end
+end
+button("<",px+5,py+162,36,23);text(pop.page.." / "..pages,px+80,py+167,Color(200,220,230,255),12);button(">",px+161,py+162,36,23)
+end
 if d and d.kind=="row"and d.moved then
 local mx,my=pointer()
 if type(mx)=="number"and type(my)=="number"then
@@ -3292,10 +2406,64 @@ text("DRAG",fx+305,fy+5,Color(205,231,255,255),11)
 end
 end
 end
+function W:wheel(delta,apply)
+if not E.debug or not group()or(type(ctx.captured)=="function"and ctx.captured())then return false end
+local mx,my=pointer()
+if type(mx)~="number"or type(my)~="number"or not inside(mx,my,self.x,self.y,self.w,self.h)then return false end
+if not apply or self.drag or self.swallow then return true end
+local p,opts,pages=popupData()
+if p then p.page=math.max(1,math.min(pages,p.page+delta))
+else self.first=self.first+delta;norm()end
+return true
+end
+local function wheelClock()return safe(GlobalVars and GlobalVars.GetRealTime)or time()end
+function W:wheelEvent(delta,apply)
+if not self:wheel(delta,false)then return false end
+if apply then
+local t=wheelClock()
+if self.wheelPollDir==delta and t-(self.wheelPollAt or-math.huge)<0.10 then
+self.wheelPollDir=nil
+else self:wheel(delta,true)end
+self.wheelEventDir=delta;self.wheelEventAt=t
+end
+return true
+end
+function W:wheelPoll()
+if not E.debug or not group()or(type(ctx.captured)=="function"and ctx.captured())then return end
+local mx,my=pointer()
+if type(mx)~="number"or type(my)~="number"or not inside(mx,my,self.x,self.y,self.w,self.h)then return end
+local keys=Enum and Enum.ButtonCode
+if not keys or not Input or type(Input.IsKeyDownOnce)~="function"then return end
+local up=safe(Input.IsKeyDownOnce,keys.KEY_MWHEELUP,true)==true
+local down=safe(Input.IsKeyDownOnce,keys.KEY_MWHEELDOWN,true)==true
+local delta=down and 1 or up and-1 or nil
+if not delta then return end
+local t=wheelClock()
+if self.wheelEventDir==delta and t-(self.wheelEventAt or-math.huge)<0.10 then
+self.wheelEventDir=nil;return
+end
+if self:wheel(delta,true)then self.wheelPollAt=t;self.wheelPollDir=delta end
+end
 function W:mouseDown()
 if self.swallow then return true end
 if not E.debug or not group()or(type(ctx.captured)=="function"and ctx.captured())then return false end
-local mx,my=pointer();if type(mx)~="number"or type(my)~="number"or not inside(mx,my,self.x,self.y,self.w,self.h)then return false end
+local mx,my=pointer();if type(mx)~="number"or type(my)~="number"then return false end
+local pop,opts,pages,px,py=popupData()
+if pop then
+self.pendingRelease=false;self.swallow=true;self.pollFrames=0;self.sawDown=false;self.upFrames=0
+if inside(mx,my,px+5,py+23,192,138)then
+local k=math.floor((my-(py+23))/23)+1;local choice=opts[(pop.page-1)*6+k]
+if choice then
+local g=group();local node;for _,n in ipairs(g.steps)do if n.id==pop.id and n.kind=="vision"then node=n;break end end
+if node and E:setVision(node.checkRadius,choice.id)then E.message="Empty target saved"end
+self.popup=nil
+end
+elseif inside(mx,my,px+5,py+162,36,23)then pop.page=math.max(1,pop.page-1)
+elseif inside(mx,my,px+161,py+162,36,23)then pop.page=math.min(pages,pop.page+1)
+elseif not inside(mx,my,px,py,202,190)then self.popup=nil end
+return true
+end
+if not inside(mx,my,self.x,self.y,self.w,self.h)then return false end
 self.pendingRelease=false;self.swallow=true;self.pollFrames=0;self.sawDown=false;self.upFrames=0
 local x,y=self.x,self.y;local g=group()
 if inside(mx,my,x,y,self.w,29)then self.drag={kind="window",dx=mx-x,dy=my-y};return true end
@@ -3312,14 +2480,35 @@ elseif inside(mx,my,x+8,y+159,372,self.visible*26)then
 local i=rowIndex(my);local node=i and g.steps[i]
 if node then
 E:selectModule(node.id)
-self.drag={kind="row",id=node.id,nodeKind=node.kind,group=E.groupIndex,origin=i,target=i,at=time(),startX=mx,startY=my,grabX=mx-(x+8),grabY=my-(y+159+(i-self.first)*26),moved=false,validDrop=true}
+local rowY=y+159+(i-self.first)*26
+if node.kind=="vision"and inside(mx,my,x+8+168,rowY+3,165,18)then
+self.popup={group=E.groupIndex,variant=g.activeVariant or 1,id=node.id,target=node.emptyTarget,anchor=rowY,page=1}
+E.message="Select END or a later step"
+else
+self.drag={kind="row",id=node.id,nodeKind=node.kind,group=E.groupIndex,origin=i,target=i,at=time(),startX=mx,startY=my,grabX=mx-(x+8),grabY=my-rowY,moved=false,validDrop=true}
 E.message="Hold and drag; release to drop (Enter fallback)"
+end
 end
 elseif inside(mx,my,x+8,y+371,94,26)then self.first=self.first-self.visible;norm()
 elseif inside(mx,my,x+276,y+371,104,26)then self.first=self.first+self.visible;norm()
 elseif inside(mx,my,x+8,y+428,372,108)then
 local col=math.floor((mx-(x+8))/188);local row=math.floor((my-(y+428))/27);local kind=choices[row*2+col+1]
 if col<=1 and row<=3 and kind and E:add(kind)then self.first=math.max(1,# group().steps-self.visible+1)end
+elseif inside(mx,my,x+8,y+572,372,24)then
+local node,index;for i,v in ipairs(g.steps)do if v.id==E.moduleId and v.kind=="vision"then node=v;index=i;break end end
+if node then
+if inside(mx,my,x+228,y+572,32,24)then E:setVision(math.max(150,node.checkRadius-150),node.emptyTarget)
+elseif inside(mx,my,x+342,y+572,38,24)then E:setVision(math.min(1500,node.checkRadius+150),node.emptyTarget)end
+end
+elseif inside(mx,my,x+8,y+599,30,24)then
+if E:switchVariant(math.max(1,(g.activeVariant or 1)-1))then self.first=1 end
+elseif inside(mx,my,x+42,y+599,30,24)then
+if E:switchVariant(math.min(E:variantCount(),(g.activeVariant or 1)+1))then self.first=1 end
+elseif inside(mx,my,x+210,y+599,74,24)then
+if E:copyVariant()then self.first=1 end
+elseif inside(mx,my,x+290,y+599,90,24)then
+local gi,vi=E.groupIndex,g.activeVariant or 1
+confirm("variant:"..gi..":"..vi,function()if E.groupIndex==gi and(group().activeVariant or 1)==vi then if E:deleteVariant()then self.first=1 end end end)
 elseif inside(mx,my,x+8,y+541,200,26)and E.moduleId~=0 then
 local id,gi=E.moduleId,E.groupIndex;confirm("module:"..gi..":"..id,function()if E.moduleId==id and E.groupIndex==gi then E:deleteSelected();norm()end end)
 elseif E.moduleId~=0 and(inside(mx,my,x+214,y+541,74,26)or inside(mx,my,x+294,y+541,86,26))then
@@ -3381,8 +2570,9 @@ if self:mouseUp()then self.pendingRelease=true end
 end
 end
 function W:keyboard(key)
-if not self.swallow or not self.drag then return false end
 local keys=Enum and Enum.ButtonCode;if not keys then return false end
+if self.popup and key==keys.KEY_ESCAPE then self.popup=nil;return true end
+if not self.swallow or not self.drag then return false end
 if key==keys.KEY_ESCAPE then
 self.drag=nil;self.swallow=false;self.pendingRelease=true;E.message="Drag cancelled";return true
 elseif key==keys.KEY_ENTER or key==keys.KEY_PAD_ENTER then
@@ -3391,7 +2581,7 @@ end
 return false
 end
 function W:clearPendingRelease()self.pendingRelease=false end
-function W:reset()self.drag=nil;self.swallow=false;self.pendingRelease=false;self.confirm=nil;self.pollFrames=0;self.sawDown=false;self.upFrames=0 end
+function W:reset()self.wheelEventDir=nil;self.wheelPollDir=nil;self.popup=nil;self.drag=nil;self.swallow=false;self.pendingRelease=false;self.confirm=nil;self.pollFrames=0;self.sawDown=false;self.upFrames=0 end
 return W
 end
 end)()
@@ -3513,8 +2703,8 @@ function D:draw(now)
 local scene=editor:scene();if scene.mode~="debug"then return end
 if not self.font then self.font=call(Render and Render.LoadFont,"Arial",0,14)end
 if self.font then
-Render.Text(self.font,14,"MODULAR EDITOR | "..tostring(editor.message),Vec2(28,105),Color(255,220,100,240))
-Render.Text(self.font,14,"Click group icon: select | Shift+click: cycle overlap | Ctrl+click: run",Vec2(28,124),Color(200,220,240,240))
+Render.Text(self.font,12,"ICE WALL  /  DEBUG",Vec2(28,105),Color(151,228,218,230))
+Render.Text(self.font,12,"Select a point  |  Drag to move  |  Ctrl + click to run",Vec2(28,123),Color(175,207,211,220))
 end
 local center=scene.trigger.pos
 local prev
@@ -3527,6 +2717,13 @@ end
 local pulse=1+0.12*math.sin((type(now)=="number"and now or 0)*4)
 local hammerRadius
 for _,node in ipairs(scene.markers)do
+if node.kind=="vision"and node.selected and type(node.checkRadius)=="number"then
+local previous
+for n=0,32 do
+local a=n*2*math.pi/32;local p=proj(node.pos.x+math.cos(a)*node.checkRadius,node.pos.y+math.sin(a)*node.checkRadius,node.pos.z)
+if previous and p then line(previous,p,Color(100,220,180,170),1.5)end;previous=p
+end
+end
 if node.kind=="wall"then wall(node,node.selected)
 elseif node.kind=="hammer"then
 if not hammerRadius then
@@ -3572,6 +2769,26 @@ line(a,b,Color(255,220,100,255),2)
 if b then
 Render.FilledCircle(b,8,Color(255,220,100,255))
 if self.font then Render.Text(self.font,14,"DIRECTION",Vec2(b.x+11,b.y-7),Color(255,220,100,255))end
+end
+end
+end
+local live=call(options.runtime)
+if live and live.step and live.step.pos then
+local p=proj(live.step.pos.x,live.step.pos.y,live.step.pos.z)
+if p then
+local t=type(now)=="number"and now or 0;local pulse=1+0.10*math.sin(t*5)
+local glow=Color(82,239,199,255)
+if type(Render.Circle)=="function"then
+Render.Circle(p,21*pulse,Color(75,224,194,90),3,0,1,false,28)
+Render.Circle(p,14*pulse,glow,2,0,1,false,28)
+end
+Render.FilledCircle(p,5,Color(211,255,239,255))
+if self.font then
+local names={move="Move",pull1="Pull",pull2="Pull",wall="Ice Wall",hammer="Hammer",alacrity_attack="Alacrity",attack="Attack",attack_walk="Orbwalk",vision="Check Neutrals"}
+local title=string.format("LIVE  %02d / %02d  %s",live.index,live.total,names[live.step.kind]or live.step.kind)
+local size=call(Render.TextSize,self.font,12,title);local w=math.max(90,math.min(220,(size and size.x or# title*7)+16))
+if type(Render.FilledRect)=="function"then Render.FilledRect(Vec2(p.x+17,p.y-28),Vec2(p.x+17+w,p.y-6),Color(14,45,45,240),5)end
+Render.Text(self.font,12,title,Vec2(p.x+25,p.y-24),Color(191,255,229,255))
 end
 end
 end
@@ -3735,15 +2952,15 @@ local function dist(a,b)local x,y=a.x-b.x,a.y-b.y;return math.sqrt(x*x+y*y)end
 local function position(p)return p and finite(p.x)and finite(p.y)and finite(p.z)end
 local function item(hero)
 local mana=call(NPC and NPC.GetMana,hero)
-if not finite(mana)then return nil,"mana unavailable"end
 local seen=false
 for _,name in ipairs({"item_starforge","item_meteor_hammer"})do
 local it=call(NPC and NPC.GetItem,hero,name,true)
 if it then
 seen=true
 local enabled=call(Item and Item.IsItemEnabled,it)
-local castable=call(Ability and Ability.IsCastable,it,mana)
-if enabled==true and castable==true then return it,name end
+local castable=finite(mana)and call(Ability and Ability.IsCastable,it,mana)or false
+local cd=call(Ability and Ability.GetCooldown,it)
+if enabled==true and castable==true and(not finite(cd)or cd<=0)then return it,name end
 end
 end
 return nil,seen and"Meteor Hammer / Starforge unavailable"or"Meteor Hammer / Starforge missing"
@@ -3783,7 +3000,8 @@ end
 return"pending"
 end
 local mana=call(NPC and NPC.GetMana,hero)
-if not finite(mana)or call(Ability and Ability.IsCastable,state.item,mana)~=true then return"fail","hammer no longer castable"end
+local cd=call(Ability and Ability.GetCooldown,state.item)
+if not finite(mana)or call(Ability and Ability.IsCastable,state.item,mana)~=true or(finite(cd)and cd>0)then return"fail","hammer no longer castable"end
 if not order(hero,state.item,state.target)then return"fail","hammer cast order failed"end
 state.phase="waiting_channel";state.sentAt=now
 return"pending"
@@ -3791,8 +3009,8 @@ end
 local function begin(step,now)
 local hero=ctx.hero()
 if not hero or call(Entity and Entity.IsAlive,hero)~=true or not position(step.pos)then return"fail","hero or hammer target unavailable"end
-if type(Ability and Ability.IsChannelling)~="function"then return"fail","item channel API unavailable"end
 local it,name=item(hero);if not it then return"fail",name end
+if type(Ability and Ability.IsChannelling)~="function"then return"fail","item channel API unavailable"end
 local duration=channelDuration(it)
 if not duration then return"fail","hammer channel duration unavailable"end
 local range=call(Ability.GetCastRange,it)
@@ -4539,15 +3757,112 @@ return{begin=begin,tick=tick,cancel=function()st=nil end}
 end
 end)()
 Mod.Model=Mod.ModelFactory(Mod.ModelLegacy)
+Mod.Variants=(function(M)
+local oldValidate,oldClone,oldEncode,oldDecode=M.validate,M.clone,M.encode,M.decode
+local function bare(g,src)
+src=src or g
+return{enabled=g.enabled,radius=g.radius,nextId=src.nextId,trigger=g.trigger,steps=src.steps}
+end
+local function count(g)return type(g.variants)=="table"and# g.variants or 1 end
+function M.variantCount(g)return count(g)end
+function M.validate(g)
+local ok,err=oldValidate(g);if not ok then return false,err end
+if g.variants==nil then if g.activeVariant~=nil then return false,"unexpected variant index"end;return true end
+local n=count(g);local a=g.activeVariant
+if n<1 or n>8 or type(a)~="number"or a%1~=0 or a<1 or a>n then return false,"invalid route variants"end
+for i,v in ipairs(g.variants)do
+if type(v)~="table"then return false,"invalid variant"end
+local test=i==a and bare(g)or bare(g,v)
+local good,why=oldValidate(test);if not good then return false,"variant "..i..": "..tostring(why)end
+end
+return true
+end
+function M.clone(g)
+local ok,err=M.validate(g);if not ok then return nil,err end
+local result,why=oldClone(bare(g));if not result then return nil,why end
+if g.variants then
+result.variants={};result.activeVariant=g.activeVariant
+for i,v in ipairs(g.variants)do
+local src=i==g.activeVariant and bare(g)or bare(g,v)
+local c,e=oldClone(src);if not c then return nil,e end
+result.variants[i]=c
+end
+end
+return result
+end
+local function one(g,src)
+local data,why=oldEncode({bare(g,src)});if not data then return nil,why end
+return data
+end
+function M.encode(groups)
+if type(groups)~="table"or# groups<1 or# groups>64 then return nil,"invalid groups"end
+local multi=false
+for _,g in ipairs(groups)do local ok,e=M.validate(g);if not ok then return nil,e end;if count(g)>1 then multi=true end end
+if not multi then
+local b={};for i,g in ipairs(groups)do b[i]=bare(g)end
+return oldEncode(b)
+end
+local out={"IWAV1;",tostring(# groups),";"}
+for _,g in ipairs(groups)do
+local n=count(g);local active=g.activeVariant or 1
+out[# out+1]=active..","..n..";"
+for i=1,n do
+local src=(i==active or not g.variants)and g or g.variants[i]
+local data,e=one(g,src);if not data then return nil,e end
+out[# out+1]=# data..":"..data
+end
+end
+return table.concat(out)
+end
+function M.decode(data)
+if type(data)~="string"or data:sub(1,6)~="IWAV1;"then return oldDecode(data)end
+if# data>2000000 then return nil,"variant data too large"end
+local i=7
+local function number(delim)
+local p=i;while p<=# data and data:byte(p)>=48 and data:byte(p)<=57 do p=p+1 end
+if p==i or data:sub(p,p)~=delim or p-i>8 then return nil end
+local v=tonumber(data:sub(i,p-1));i=p+1;return v
+end
+local ng=number(';');if not ng or ng<1 or ng>64 then return nil,"invalid variant group count"end
+local groups={}
+for k=1,ng do
+local a=number(',');local n=number(';')
+if not a or not n or n<1 or n>8 or a<1 or a>n then return nil,"invalid variant header"end
+local variants={}
+for j=1,n do
+local len=number(':');if not len or len<1 or i+len-1># data then return nil,"invalid variant length"end
+local text=data:sub(i,i+len-1);i=i+len
+local gs,e=oldDecode(text);if not gs or# gs~=1 then return nil,"invalid variant: "..tostring(e)end
+variants[j]=gs[1]
+end
+local chosen=variants[a]
+local active=oldClone(chosen)
+for _,v in ipairs(variants)do
+if v.enabled~=active.enabled or v.radius~=active.radius or v.trigger.x~=active.trigger.x or v.trigger.y~=active.trigger.y or v.trigger.z~=active.trigger.z then return nil,"variant group settings mismatch"end
+end
+if n>1 then active.variants=variants;active.activeVariant=a end
+local ok,e=M.validate(active);if not ok then return nil,e end
+groups[k]=active
+end
+if i~=# data+1 then return nil,"trailing variant data"end
+return groups
+end
+return M
+end)(Mod.Model)
 do
-local presetData=[=[IWAM3;1,1500.000000,9,1195.937500,7324.718750,134.000000|7,move,792.656616,7339.958008,134.000000,-,0|1,pull1,488.637299,7674.905273,134.000000,-,0|2,pull2,2041.111084,7957.175293,128.000000,-,0|3,wall,1195.937500,7324.718750,134.000000,104.054838,0|8,move,1166.141113,7454.341797,134.000000,-,0|5,alacrity_attack,1195.937500,7324.718750,134.000000,-,0;1,1500.000000,10,-1506.100220,-7830.234863,134.000000|5,move,-1217.182007,-7880.736328,133.999878,-,0|1,pull1,-741.774048,-7705.219727,134.000000,-,0|2,pull2,-2477.503418,-8199.066406,128.000000,-,0|3,wall,-1777.531250,-7728.750000,134.000000,286.853875,0|7,alacrity_attack,-1673.612549,-7901.261719,134.000000,-,0|8,attack_walk,-1663.484253,-7944.009277,134.000000,-,0;1,1500.000000,12,-7719.476562,-1078.475098,256.000000|7,move,-7830.933594,-939.765259,256.000000,-,0|2,pull2,-8179.627930,-463.900513,256.000000,-,0|3,wall,-7788.834473,-1219.534912,256.000000,184.753750,0|11,move,-7999.329590,-1210.923096,256.000000,-,0|6,alacrity_attack,-7949.504883,-1194.761963,256.000122,-,0|9,attack_walk,-7760.379883,-937.112183,256.000000,-,0;1,1500.000000,5,8376.750000,380.562500,256.000000|1,pull1,8461.458984,1432.430176,256.000000,-,0|2,wall,8376.750000,380.562500,256.000000,165.925280,0|3,pull2,7905.744629,17.087646,256.000000,-,0|4,alacrity_attack,8085.343750,653.812500,256.000000,-,1;1,1500.000000,8,3773.091064,-557.609680,256.000000|7,move,3676.577393,-682.792603,256.000000,-,0|1,pull1,3325.520508,-1205.142700,256.000122,-,0|2,pull2,4093.598145,27.888916,256.000000,-,0|3,wall,3586.812500,-488.781250,256.000000,330.444416,0|5,alacrity_attack,3773.091064,-557.609680,256.000000,-,0|6,attack_walk,3773.091064,-557.609680,256.000000,-,0;1,1500.000000,7,-4837.562988,4605.000000,128.000000|5,move,-4564.088379,4805.152832,128.000000,-,0|1,pull1,-4139.189941,4800.254395,128.000000,-,0|6,move,-4839.361328,4420.458496,128.000000,-,0|2,pull2,-4947.362305,4120.848633,128.000000,-,0|3,wall,-4837.562988,4605.000000,128.000000,329.038271,0|4,alacrity_attack,-4798.375000,4479.812500,128.000000,-,1;1,1500.000000,6,4289.987305,-4374.520508,128.000000|4,move,4358.932129,-4276.492676,128.000000,-,0|1,pull1,4749.552734,-3895.549316,128.000000,-,0|2,wall,4054.625000,-4385.687500,128.000000,333.256705,0|5,move,4221.810059,-4430.085449,128.000000,-,0|3,alacrity_attack,4274.750000,-4451.781250,128.000000,-,1;1,1500.000000,9,-1831.781250,4499.250000,202.968750|7,move,-2101.423340,4246.950195,256.000000,-,0|1,pull1,-2575.856445,3862.604004,255.999878,-,0|2,pull2,-763.383789,4930.796875,134.000000,-,0|3,wall,-1839.232056,4643.594727,134.000000,299.509204,0|8,move,-1752.587524,4403.334473,210.626587,-,0|5,alacrity_attack,-1831.781250,4499.250000,202.968750,-,0;1,1500.000000,12,1270.710693,-4586.451172,256.000000|1,pull1,1882.400146,-4029.904785,256.000000,-,0|11,move,801.657959,-4816.045410,134.000000,-,0|2,pull2,185.485107,-5148.545410,134.000000,-,0|3,wall,1219.172729,-4796.093750,134.000000,129.331544,0|10,move,1037.397095,-4640.428711,134.000000,-,0|6,alacrity_attack,1104.696045,-4620.543945,162.076172,-,0|7,attack_walk,1177.703613,-4469.064941,256.000000,-,0;1,1500.000000,10,-4414.746094,380.997803,256.000000|1,pull1,-4805.433594,-98.420227,256.000122,-,0|2,pull2,-4032.260254,905.501160,256.000000,-,0|3,wall,-4608.590332,549.443726,256.000000,322.007547,0|9,move,-4373.418945,381.166626,256.000000,-,0|6,alacrity_attack,-4257.696777,297.595947,256.000000,-,0|8,attack_walk,-3958.548828,117.985474,256.000000,-,0;1,1500.000000,17,-1671.252197,-3960.226074,128.000000|2,pull1,-1533.215576,-3378.920410,128.000122,-,0|1,wall,-1523.248535,-4339.222168,128.000000,159.129666,0|3,pull2,-2076.167969,-4685.250000,128.000000,-,0|15,move,-1760.630127,-4230.437988,128.000000,-,0|9,alacrity_attack,-1724.360474,-4137.536621,128.000000,-,0|12,attack_walk,-1801.606445,-3999.354248,128.000122,-,0|16,attack_walk,-1609.933105,-4442.507324,128.000000,-,0;1,1500.000000,8,1400.632812,3416.362793,128.000000|2,pull1,1025.393921,2684.003418,128.000000,-,0|7,move,1276.187012,3516.367432,128.000000,-,0|3,pull1,1215.464355,4079.541748,127.999878,-,0|1,wall,1463.530762,3362.617920,128.000000,173.181177,0|6,move,1280.537354,3393.084473,128.000000,-,0|4,alacrity_attack,1265.474854,3371.029053,128.000000,-,0]=]
-local H={run=nil,hero=nil,status="Ready",swallow=false,views={},readOnly=false}
+local presetData=[=[IWAV1;12;1,2;525:IWAM4;1,1500.000000,14,1144.272827,7381.173828,133.999878|7,move,655.149658,7414.724609,134.000000,-,0|9,vision,472.333008,7670.747559,134.000000,-,0,450.000000,10|1,pull1,358.002441,7689.724609,134.000000,-,0|10,move,1398.809204,7571.937012,141.709229,-,0|11,vision,1872.653564,7828.934570,128.000000,-,0,450.000000,3|2,pull2,2005.349854,7879.085938,128.000122,-,0|3,wall,1263.675903,7350.286621,134.000000,107.869782,0|13,move,1213.018921,7505.259766,134.000000,-,0|12,alacrity_attack,1202.228882,7511.635742,134.000122,-,0517:IWAM4;1,1500.000000,15,1144.272827,7381.173828,133.999878|7,move,1179.989746,7498.911133,134.000122,-,0|9,vision,1867.733765,7815.979980,128.000000,-,0,450.000000,10|1,pull1,2004.005981,7889.834961,128.000122,-,0|10,move,654.836060,7416.722656,134.000000,-,0|11,vision,461.739990,7656.661133,134.000000,-,0,450.000000,3|2,pull2,355.992004,7706.514648,134.000000,-,0|3,wall,1021.098022,7292.269043,134.000000,96.358002,0|13,hammer,1475.470459,7332.872070,147.000000,-,0|14,attack,1475.470459,7332.872070,147.000000,-,02,2;552:IWAM4;1,1500.000000,13,-1509.789185,-7819.386719,134.000000|5,move,-1217.182007,-7880.736328,133.999878,-,0|10,vision,-837.819824,-7777.829590,134.000000,-,0,450.000000,11|1,pull1,-741.774048,-7705.219727,134.000000,-,0|11,move,-1892.916504,-7997.995605,134.000000,-,0|12,vision,-2289.707031,-8148.750488,138.385620,-,0,450.000000,3|2,pull2,-2427.565674,-8232.761719,127.999878,-,0|3,wall,-1777.531250,-7728.750000,134.000000,286.853875,0|7,alacrity_attack,-1673.612549,-7901.261719,134.000000,-,0|8,attack_walk,-1663.484253,-7944.009277,134.000000,-,0540:IWAM4;1,1500.000000,15,-1509.789185,-7819.386719,134.000000|5,move,-1217.182007,-7880.736328,133.999878,-,0|10,vision,-837.819824,-7777.829590,134.000000,-,0,450.000000,11|1,pull1,-741.774048,-7705.219727,134.000000,-,0|11,move,-1892.916504,-7997.995605,134.000000,-,0|12,vision,-2289.707031,-8148.750488,138.385620,-,0,450.000000,3|2,pull2,-2427.565674,-8232.761719,127.999878,-,0|3,wall,-1777.531250,-7728.750000,134.000000,286.853875,0|13,hammer,-1622.709595,-7884.424316,134.000000,-,0|14,attack,-1700.788208,-7882.056152,134.000000,-,01,1;501:IWAM4;1,1500.000000,14,-7719.476562,-1078.475098,256.000000|7,move,-7830.933594,-939.765259,256.000000,-,0|12,vision,-8071.309082,-574.740234,256.000000,-,0,450.000000,13|2,pull2,-8179.627930,-463.900513,256.000000,-,0|13,vision,-7943.148438,-1679.564697,255.999878,-,0,450.000000,3|3,wall,-7788.834473,-1219.534912,256.000000,184.753750,0|11,move,-7999.329590,-1210.923096,256.000000,-,0|6,alacrity_attack,-7949.504883,-1194.761963,256.000122,-,0|9,attack_walk,-7760.379883,-937.112183,256.000000,-,01,1;257:IWAM3;1,1500.000000,5,8376.750000,380.562500,256.000000|1,pull1,8461.458984,1432.430176,256.000000,-,0|2,wall,8376.750000,380.562500,256.000000,165.925280,0|3,pull2,7905.744629,17.087646,256.000000,-,0|4,alacrity_attack,8085.343750,653.812500,256.000000,-,11,1;530:IWAM4;1,1500.000000,11,3777.634277,-564.206665,256.000000|7,move,3635.354492,-715.660217,256.000000,-,0|8,vision,3395.977295,-1167.915527,256.000000,-,0,450.000000,10|1,pull1,3325.520508,-1205.142700,256.000122,-,0|10,move,3708.441895,-567.889038,256.000000,-,0|9,vision,4186.989746,66.088867,256.000000,-,0,450.000000,3|2,pull2,4093.598145,27.888916,256.000000,-,0|3,wall,3548.311035,-467.210205,256.000000,326.661297,0|5,alacrity_attack,3773.091064,-557.609680,256.000000,-,0|6,attack_walk,3773.091064,-557.609680,256.000000,-,01,2;378:IWAM4;1,1500.000000,17,-4561.860840,4441.129395,128.000000|5,move,-4405.354980,4880.398438,128.000122,-,0|7,vision,-4136.457520,4871.238281,128.000000,-,0,450.000000,3|1,pull1,-4139.189941,4800.254395,128.000000,-,0|3,wall,-4411.431152,4256.936523,128.000000,146.327767,0|15,move,-4304.306641,4185.279297,128.000000,-,0|16,alacrity_attack,-4311.072266,4187.222656,128.000000,-,0418:IWAM4;1,1500.000000,16,-4561.860840,4441.129395,128.000000|5,move,-4405.354980,4880.398438,128.000122,-,0|7,vision,-4136.457520,4871.238281,128.000000,-,0,450.000000,3|1,pull1,-4139.189941,4800.254395,128.000000,-,0|3,wall,-4411.431152,4256.936523,128.000000,146.327767,0|9,hammer,-4618.647461,4448.050293,128.000000,-,0|15,move,-4304.306641,4185.279297,128.000000,-,0|10,attack,-4267.426270,4220.938477,128.000000,-,01,1;375:IWAM4;1,1500.000000,7,4279.074707,-4393.858398,128.000000|4,move,4358.932129,-4276.492676,128.000000,-,0|6,vision,4704.232422,-3935.660156,128.000000,-,0,450.000000,0|1,pull1,4749.552734,-3895.549316,128.000000,-,0|2,wall,4054.625000,-4385.687500,128.000000,333.256705,0|5,move,4221.810059,-4430.085449,128.000000,-,0|3,alacrity_attack,4274.750000,-4451.781250,128.000000,-,12,2;487:IWAM4;1,1500.000000,11,-1831.781250,4499.250000,202.968750|7,move,-2101.423340,4246.950195,256.000000,-,0|9,vision,-2424.527344,4041.812744,255.999878,-,0,450.000000,10|1,pull1,-2575.856445,3862.604004,255.999878,-,0|10,vision,-1022.384094,4896.995605,134.000000,-,0,450.000000,3|2,pull2,-852.344727,4930.441406,134.000000,-,0|3,wall,-1839.232056,4643.594727,134.000000,299.509204,0|8,move,-1752.587524,4403.334473,210.626587,-,0|5,alacrity_attack,-1831.781250,4499.250000,202.968750,-,0529:IWAM4;1,1500.000000,13,-1831.781250,4499.250000,202.968750|7,move,-2101.423340,4246.950195,256.000000,-,0|9,vision,-2424.527344,4041.812744,255.999878,-,0,450.000000,10|1,pull1,-2575.856445,3862.604004,255.999878,-,0|10,vision,-1022.384094,4896.995605,134.000000,-,0,450.000000,3|2,pull2,-852.344727,4930.441406,134.000000,-,0|3,wall,-1839.232056,4643.594727,134.000000,299.509204,0|8,move,-1752.587524,4403.334473,210.626587,-,0|11,hammer,-1560.478394,4636.280273,134.000000,-,0|12,attack,-1831.781250,4499.250000,202.968750,-,02,2;590:IWAM4;1,1500.000000,16,1270.710693,-4586.451172,256.000000|12,move,621.891724,-4883.469727,134.000000,-,0|13,vision,289.633911,-5044.355469,134.000000,-,0,450.000000,15|1,pull1,186.325378,-5154.948730,134.000000,-,0|15,move,1400.786621,-4347.366699,256.000000,-,0|14,vision,1783.785645,-4056.748535,256.000122,-,0,450.000000,3|2,pull2,1842.094971,-4001.153564,256.000000,-,0|3,wall,1219.172729,-4796.093750,134.000000,129.331544,0|10,move,1037.397095,-4640.428711,134.000000,-,0|6,alacrity_attack,1104.696045,-4620.543945,162.076172,-,0|7,attack_walk,1177.703613,-4469.064941,256.000000,-,0577:IWAM4;1,1500.000000,18,1270.710693,-4586.451172,256.000000|12,move,621.891724,-4883.469727,134.000000,-,0|13,vision,289.633911,-5044.355469,134.000000,-,0,450.000000,15|1,pull1,186.325378,-5154.948730,134.000000,-,0|15,move,1400.786621,-4347.366699,256.000000,-,0|14,vision,1783.785645,-4056.748535,256.000122,-,0,450.000000,3|2,pull2,1842.094971,-4001.153564,256.000000,-,0|3,wall,1219.172729,-4796.093750,134.000000,129.331544,0|10,move,1037.397095,-4640.428711,134.000000,-,0|16,hammer,887.588562,-4848.844727,133.999878,-,0|17,attack,1221.591797,-4365.547363,256.000000,-,01,1;393:IWAM4;1,1500.000000,12,-4414.746094,380.997803,256.000000|10,vision,-4868.672363,65.947968,256.000000,-,0,450.000000,11|1,pull1,-4805.433594,-98.420227,256.000122,-,0|11,vision,-4102.639648,847.096863,256.000000,-,0,450.000000,3|3,wall,-4176.203125,435.795105,256.000000,137.157591,0|6,alacrity_attack,-4257.696777,297.595947,256.000000,-,0|8,attack_walk,-3958.548828,117.985474,256.000000,-,02,2;556:IWAM4;1,1750.000000,22,-1644.581055,-4022.300781,128.000000|17,move,-1602.129639,-4440.426758,128.000000,-,0|18,vision,-1843.898315,-4700.840820,128.000000,-,0,450.000000,19|2,pull1,-2009.189331,-4709.054199,128.000000,-,0|19,move,-1565.492554,-3854.570068,128.000000,-,0|20,vision,-1481.457031,-3456.988525,128.000000,-,0,450.000000,1|3,pull2,-1455.591431,-3362.725586,128.000000,-,0|1,wall,-1923.463623,-4008.997559,128.000000,339.748100,0|9,alacrity_attack,-1724.360474,-4137.536621,128.000000,-,0|16,attack_walk,-1609.933105,-4442.507324,128.000000,-,0543:IWAM4;1,1750.000000,25,-1644.581055,-4022.300781,128.000000|17,move,-1602.129639,-4440.426758,128.000000,-,0|18,vision,-1843.898315,-4700.840820,128.000000,-,0,450.000000,19|2,pull1,-2009.189331,-4709.054199,128.000000,-,0|19,move,-1565.492554,-3854.570068,128.000000,-,0|20,vision,-1481.457031,-3456.988525,128.000000,-,0,450.000000,1|3,pull2,-1455.591431,-3362.725586,128.000000,-,0|1,wall,-1964.710938,-4016.926270,128.000000,339.748100,0|22,hammer,-1707.971802,-4026.634277,128.000000,-,0|23,attack,-1564.241455,-3935.514160,128.000000,-,02,2;524:IWAM4;1,1500.000000,11,1400.632812,3416.362793,128.000000|8,move,1179.101562,3132.874512,128.000000,-,0|9,vision,1081.793457,2649.914795,128.000000,-,0,450.000000,7|2,pull1,1025.393921,2684.003418,128.000000,-,0|7,move,1276.187012,3516.367432,128.000000,-,0|10,vision,1241.292725,4113.599121,128.000000,-,0,450.000000,1|3,pull1,1215.464355,4079.541748,127.999878,-,0|1,wall,1463.530762,3362.617920,128.000000,173.181177,0|6,move,1280.537354,3393.084473,128.000000,-,0|4,alacrity_attack,1265.474854,3371.029053,128.000000,-,0516:IWAM4;1,1500.000000,12,1400.632812,3416.362793,128.000000|8,move,1179.101562,3132.874512,128.000000,-,0|9,vision,1081.793457,2649.914795,128.000000,-,0,450.000000,7|2,pull1,1025.393921,2684.003418,128.000000,-,0|7,move,1276.187012,3516.367432,128.000000,-,0|10,vision,1241.292725,4113.599121,128.000000,-,0,450.000000,1|3,pull1,1215.464355,4079.541748,127.999878,-,0|1,wall,1463.530762,3362.617920,128.000000,173.181177,0|6,move,1280.537354,3393.084473,128.000000,-,0|11,hammer,1333.666992,3321.279541,128.000000,-,0]=]
+local H={run=nil,hero=nil,status="Ready",swallow=false,views={},readOnly=false,alacrityLog={}}
 H.tracker=Mod.Tracker.new()
 local function safeCall(fn,...)
 if type(fn)~="function"then return nil end
 local ok,a,b=pcall(fn,...);if ok then return a,b end
 end
 local function activeRun()return H.run and H.run.phase~="done"and H.run.phase~="failed"and H.run.phase~="cancelled"end
+local function runtimeInfo()
+if not activeRun()or not H.run or not H.hero then return nil end
+local r=H.run;local step=(not H.prep and r.phase=="running")and r.route.steps[r.index]or nil
+return{group=H.runGroup,variant=H.runVariant,index=r.index,total=# r.route.steps,step=step,preparing=H.prep~=nil,phase=r.phase}
+end
 local function worldPoint(p)
 if not p then return nil end
 local z=safeCall(World and World.GetGroundZ,p.x,p.y)
@@ -4563,7 +3878,7 @@ local v,vis=safeCall(Render and Render.WorldToScreen,worldPoint(p))
 if vis==true then return v end
 end
 function api.worldCursor()return safeCall(Input and Input.GetWorldCursorPos)end
-local keys={active="points_independent_trigger_v3_active",slot_A="points_independent_trigger_v3_a",slot_B="points_independent_trigger_v3_b",legacy="points_independent_trigger_v3_unused"}
+local keys={active="points_independent_versions_v5_active",slot_A="points_independent_versions_v5_a",slot_B="points_independent_versions_v5_b",legacy="points_independent_versions_v5_unused"}
 H.journal=Mod.Journal({
 read=function(key,default)
 if not Config or type(Config.ReadString)~="function"then return nil end
@@ -4583,6 +3898,18 @@ H.editor=Mod.Editor(Mod.Model,api)
 local function loadGroups()
 local text,journalReason=H.journal:load()
 H.readOnly=H.journal.readOnly==true
+if not text and not H.readOnly then
+local priorKeys={active="points_independent_vision_v4_active",slot_A="points_independent_vision_v4_a",slot_B="points_independent_vision_v4_b",legacy="points_independent_vision_v4_unused"}
+local prior=Mod.Journal({read=function(key,default)return Config.ReadString("icewall_assist",priorKeys[key],default)end,
+write=function()return false end,validate=function(payload)return Mod.Model.decode(payload)~=nil end})
+text,journalReason=prior:load();if prior.readOnly then H.readOnly=true end
+end
+if not text and not H.readOnly then
+local priorKeys={active="points_independent_trigger_v3_active",slot_A="points_independent_trigger_v3_a",slot_B="points_independent_trigger_v3_b",legacy="points_independent_trigger_v3_unused"}
+local prior=Mod.Journal({read=function(key,default)return Config.ReadString("icewall_assist",priorKeys[key],default)end,
+write=function()return false end,validate=function(payload)return Mod.Model.decode(payload)~=nil end})
+text,journalReason=prior:load();if prior.readOnly then H.readOnly=true end
+end
 if not text and not H.readOnly then
 local oldKeys={active="points_modular_draft_active",slot_A="points_modular_draft_slot_a",slot_B="points_modular_draft_slot_b",legacy="points_modular_draft_v1"}
 local old=Mod.Journal({read=function(key,default)return Config.ReadString("icewall_assist",oldKeys[key],default)end,
@@ -4631,12 +3958,17 @@ end
 ui.debug:SetCallback(function()
 local enabled=ui.debug:Get()==true;H.editor:setDebug(enabled)
 if not enabled and H.window then H.window:reset()end
-end)
+end,true)
 local context={}
 function context.hero()return localHero()end
 function context.player()return safeCall(Players and Players.GetLocal)end
+function context.alacrityTrace(detail)
+local line=string.format("%.2f %s",time(),tostring(detail))
+H.alacrityLog[# H.alacrityLog+1]=line;if# H.alacrityLog>30 then table.remove(H.alacrityLog,1)end
+safeCall(Log and Log.Write,"[Ice Wall Modular][Alacrity] "..line)
+end
 function context.alacritySkipped(reason)
-safeCall(Log and Log.Write,"[Ice Wall Modular] Alacrity skipped; attack continues: "..tostring(reason))
+context.alacrityTrace("fallback to attack: "..tostring(reason))
 end
 function context.wallTrace(event,detail)
 safeCall(Log and Log.Write,"[Ice Wall Modular][Wall] "..tostring(event).." "..tostring(detail or""))
@@ -4664,9 +3996,38 @@ local dx,dy=dest and dest.x-p.x or 1,dest and dest.y-p.y or 0
 local len=math.sqrt(dx*dx+dy*dy);if len<1 then dx,dy,len=1,0,1 end
 return Vector(p.x+dx/len*40,p.y+dy/len*40,p.z)
 end
+local function hammerOrAttack()
+local hammer=Mod.Hammer(context);local attack=Mod.Attack(context);local attacking=false
+local function fallback(step,now,reason)
+if hammer.cancel then hammer.cancel(step,reason)end
+attacking=true;safeCall(Log and Log.Write,"[Ice Wall Modular] Hammer unavailable; attack ground: "..tostring(reason))
+return attack.begin(step,now)
+end
+local function eligible(reason)
+return reason=="Meteor Hammer / Starforge missing"or reason=="Meteor Hammer / Starforge unavailable"or reason=="hammer no longer castable"
+end
+return{begin=function(step,now)
+attacking=false;local result,why=hammer.begin(step,now)
+if result=="fail"and eligible(why)then return fallback(step,now,why)end
+return result,why
+end,tick=function(step,now)
+if attacking then return attack.tick(step,now)end
+local result,why=hammer.tick(step,now)
+if result=="fail"and eligible(why)then return fallback(step,now,why)end
+return result,why
+end,cancel=function(step,why)
+if attacking then if attack.cancel then attack.cancel(step,why)end
+elseif hammer.cancel then hammer.cancel(step,why)end
+end}
+end
 local function handlers()
-return{move=Mod.Move(context),pull1=Mod.Pull(context),pull2=Mod.Pull(context),
-wall=Mod.Wall(context,Mod.Move(context)),hammer=Mod.Hammer(context),attack=Mod.Attack(context),
+return{vision={begin=function(step)
+local found,why=H.neutralCheck(step.pos,step.checkRadius)
+safeCall(Log and Log.Write,"[Ice Wall Vision] "..(found==true and"visible neutral"or("no confirmed neutral: "..tostring(why))))
+return found==true and"done"or"empty"
+end,tick=function()return"fail","vision check is instantaneous"end},
+move=Mod.Move(context),pull1=Mod.Pull(context),pull2=Mod.Pull(context),
+wall=Mod.Wall(context,Mod.Move(context)),hammer=hammerOrAttack(),attack=Mod.Attack(context),
 attack_walk=Mod.AttackWalk(context,Mod.Attack(context)),alacrity_attack=Mod.Alacrity(context,Mod.Move(context),Mod.Attack(context))}
 end
 local uiContext={debug=ui.debug,now=time}
@@ -4689,7 +4050,7 @@ return p,(atan2(dir.y,dir.x)*180/math.pi)%360
 end
 uiContext.presetData=presetData
 H.menu=Mod.Backup(tab,H.editor,uiContext)
-H.draw=Mod.Draw(H.editor,{hammerRadius=function()
+H.draw=Mod.Draw(H.editor,{runtime=runtimeInfo,hammerRadius=function()
 local hero=context.hero();if not hero then return nil end
 local items={}
 for _,name in ipairs({"item_starforge","item_meteor_hammer"})do
@@ -4713,30 +4074,24 @@ s.phase="IDLE";s.spot=nil;s.runStartedAt=nil
 H.hero=nil;H.tracker:reset(nil)
 safeCall(Log and Log.Write,"[Ice Wall Modular] "..reason)
 end
-local NEUTRAL_START_RADIUS=1500
-function H.neutralCheck(trigger)
+function H.neutralCheck(trigger,radius)
+radius=radius or 1500
 if not trigger or type(trigger.x)~="number"or type(trigger.y)~="number"then return nil,"trigger position unavailable"end
 local all=safeCall(NPCs and NPCs.GetAll)
 if type(all)~="table"then return nil,"neutral scan unavailable"end
 for _,unit in pairs(all)do
-if Pull.neutral(unit)then
+if safeCall(NPC and NPC.IsVisible,unit)==true and safeCall(Entity and Entity.IsDormant,unit)==false and Pull.neutral(unit)then
 local pos=safeCall(Entity and Entity.GetAbsOrigin,unit)
-if pos and type(pos.x)=="number"and type(pos.y)=="number"and distance(pos,trigger)<=NEUTRAL_START_RADIUS then return true end
+if pos and type(pos.x)=="number"and type(pos.y)=="number"and distance(pos,trigger)<=radius then return true end
 end
 end
-return false,"no visible neutral creeps within 1500 (or camp in fog)"
+return false,"no confirmed visible neutral (or camp in fog)"
 end
 local function startGroup(i)
 local group=H.editor.groups[i];local hero=context.hero()
 if not group or group.enabled==false or not hero or safeCall(Entity and Entity.IsAlive,hero)~=true then H.status="Group disabled or Invoker unavailable";return end
 local p=safeCall(Entity.GetAbsOrigin,hero)
 if not group.trigger or not p or distance(p,group.trigger)>C.range then H.status="TOO FAR";return end
-local found,reason=H.neutralCheck(group.trigger)
-if found~=true then
-H.status="Farm blocked: "..tostring(reason);H.editor.message=H.status
-H.blockedGroup=i;H.blockedUntil=time()+3;H.blockedLabel=found==nil and"SCAN UNAVAILABLE"or"NO VISIBLE CREEPS"
-safeCall(Log and Log.Write,"[Ice Wall Modular] "..H.status);return
-end
 H.blockedGroup=nil;H.blockedUntil=nil;H.blockedLabel=nil
 local runner,err=Mod.Runner.new(group,Mod.Model,handlers(),{timeout=25,timeouts={attack_walk=120}})
 if not runner then H.status="Cannot start: "..tostring(err);return end
@@ -4747,7 +4102,7 @@ H.status="Farm blocked: "..tostring(why);H.editor.message=H.status
 H.blockedGroup=i;H.blockedUntil=time()+3;H.blockedLabel="ICE WALL NOT READY"
 safeCall(Log and Log.Write,"[Ice Wall Modular] "..H.status);return
 end
-H.hero=hero;H.run=runner;H.tracker:reset(hero);QuickCancel.capture()
+H.hero=hero;H.run=runner;H.runGroup=i;H.runVariant=group.activeVariant or 1;H.tracker:reset(hero);QuickCancel.capture()
 s.phase="MODULAR";s.spot=H.views[i];s.runStartedAt=time()
 if result=="pending"then
 H.prep=prep;H.prepGroup=i;H.status="Preparing Ice Wall before route: Group "..i
@@ -4756,7 +4111,7 @@ H.prep=nil;H.status="Route started: Group "..i
 end
 safeCall(Log and Log.Write,"[Ice Wall Modular] "..H.status)
 end
-H.window=Mod.Window(H.editor,{mouse=api.mouse,captured=api.captured,now=time,heroPose=uiContext.heroPose,running=activeRun,
+H.window=Mod.Window(H.editor,{mouse=api.mouse,captured=api.captured,now=time,heroPose=uiContext.heroPose,running=activeRun,runtime=runtimeInfo,
 leftDown=function()return safeCall(Input and Input.IsKeyDown,Enum and Enum.ButtonCode and Enum.ButtonCode.KEY_MOUSE1,true)end,run=function(i)
 if activeRun()then cancel("Cancelled by editor",true)else startGroup(i)end
 end})
@@ -4779,12 +4134,17 @@ end
 function script.OnDraw()
 if not ui.enabled:Get()then return end
 local hero=context.hero();if not hero or safeCall(Entity and Entity.IsAlive,hero)~=true then return end
-if ui.debug:Get()then H.window:poll();H.draw:draw(time());H.window:draw()else drawTriggers(hero)end
+if ui.debug:Get()then H.window:poll();H.window:wheelPoll();H.draw:draw(time());H.window:draw()else drawTriggers(hero)end
 end
 function script.OnKeyEvent(data)
 if not data then return true end
 local events=Enum and Enum.EKeyEvent;if not events then return true end
 if data.event==events.EKeyEvent_KEY_DOWN and H.window:keyboard(data.key)then return false end
+local key=Enum and Enum.ButtonCode
+if key and(data.key==key.KEY_MWHEELUP or data.key==key.KEY_MWHEELDOWN)then
+if ui.enabled:Get()and ui.debug:Get()and H.window:wheelEvent(data.key==key.KEY_MWHEELDOWN and 1 or-1,data.event~=events.EKeyEvent_KEY_UP)then return false end
+return true
+end
 if data.key~=Enum.ButtonCode.KEY_MOUSE1 then return true end
 if H.window.swallow and data.event==events.EKeyEvent_KEY_DOWN then return false end
 if data.event==events.EKeyEvent_KEY_UP then
@@ -4894,14 +4254,9 @@ local groupIndex=H.prepGroup
 H.prep=nil;H.prepGroup=nil
 if result=="done"then
 local group=H.editor.groups[groupIndex];local pos=safeCall(Entity and Entity.GetAbsOrigin,hero)
-local found,reason
-if group then found,reason=H.neutralCheck(group.trigger)end
 if not group or group.enabled==false or not pos or distance(pos,group.trigger)>C.range then
 why="start conditions changed while invoking: disabled, unavailable or too far"
 H.blockedLabel="TOO FAR OR DISABLED"
-elseif found~=true then
-why="start conditions changed while invoking: "..tostring(reason)
-H.blockedLabel=found==nil and"SCAN UNAVAILABLE"or"NO VISIBLE CREEPS"
 else
 H.status="Route started: Group "..groupIndex
 safeCall(Log and Log.Write,"[Ice Wall Modular] "..H.status)
@@ -4927,7 +4282,7 @@ H.status="Route complete";s.phase="IDLE";s.spot=nil;s.runStartedAt=nil;H.hero=ni
 safeCall(Log and Log.Write,"[Ice Wall Modular] "..H.status)
 elseif phase=="failed"then
 local failed=H.run.route.steps[H.run.index];local wall=H.run.handlers.wall
-local preserveCast=failed and failed.kind=="wall"and wall and type(wall.noStopOnFailure)=="function"and wall.noStopOnFailure()
+local preserveCast=not H.run.blockedBeforeBegin and failed and failed.kind=="wall"and wall and type(wall.noStopOnFailure)=="function"and wall.noStopOnFailure()
 local walk=H.run.handlers.attack_walk
 local preserveGround=failed and failed.kind=="attack_walk"and walk and type(walk.noStopOnFailure)=="function"and walk.noStopOnFailure()
 H.status="Route stopped: "..tostring(reason);if not preserveCast and not preserveGround then stop(hero)end;s.phase="IDLE";s.spot=nil;s.runStartedAt=nil;H.hero=nil;H.tracker:reset(nil)
@@ -4945,6 +4300,7 @@ end
 script.__nexusStatus=function()return"Invoker / "..tostring(H.status).." / "..# H.editor.groups.." groups"end
 script.__nexusLogSnapshot=function()
 local rows={"Ice Wall Modular | status="..tostring(H.status).." | editor="..tostring(H.editor.message).." | readOnly="..tostring(H.readOnly)}
+for _,line in ipairs(H.alacrityLog)do rows[# rows+1]="Alacrity: "..line end
 for i,group in ipairs(H.editor.groups)do
 rows[# rows+1]=string.format("Group %d enabled=%s radius=%.1f trigger=%.1f,%.1f,%.1f modules=%d",i,tostring(group.enabled),group.radius,group.trigger.x,group.trigger.y,group.trigger.z,# group.steps)
 for n,step in ipairs(group.steps)do
@@ -4959,2458 +4315,18 @@ script.__modularDraft=H
 end
 return script
 end)
-NX.add("courier","Courier Gem","Let your courier handle the recovery.","v1.0",function(Menu,Input)
-local script={}
-local cfg={}
-local state={
-nextThink=0,
-lastTargetIndex=-1,
-lastPickupOrderTime=0,
-lastReturnOrderTime=0,
-awaitingGemAfterPickup=false,
-pendingPickupTargetIndex=-1,
-}
-local function resolveEnumValue(container,names)
-if not container then
-return nil
-end
-for i=1,# names do
-local value=container[names[i]]
-if value~=nil then
-return value
-end
-end
-return nil
-end
-local function getTurboModeValue()
-return resolveEnumValue(Enum and Enum.GameMode or nil,{
-"DOTA_GAMEMODE_TURBO",
-"GAMEMODE_TURBO",
-"TURBO",
-})
-end
-local function isTurboMode()
-if not(GameRules and GameRules.GetGameMode)then
-return false
-end
-local current=GameRules.GetGameMode()
-local turbo=getTurboModeValue()
-if turbo~=nil then
-return current==turbo
-end
-if Enum and Enum.GameMode then
-for name,value in pairs(Enum.GameMode)do
-if value==current and type(name)=="string"and string.find(string.upper(name),"TURBO",1,true)then
-return true
-end
-end
-end
-return false
-end
-local function resolvePickupOrder()
-return resolveEnumValue(Enum and Enum.UnitOrder or nil,{
-"DOTA_UNIT_ORDER_PICKUP_ITEM",
-"PICKUP_ITEM",
-})
-end
-local function resolveIssuer()
-return resolveEnumValue(Enum and Enum.PlayerOrderIssuer or nil,{
-"DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY",
-"PLAYER_ORDER_ISSUER_PASSED_UNIT_ONLY",
-"DOTA_ORDER_ISSUER_HERO_ONLY",
-"PLAYER_ORDER_ISSUER_HERO_ONLY",
-})
-end
-local function getLocalPlayer(hero)
-if Players and Players.GetLocal then
-local player=Players.GetLocal()
-if player then
-return player
-end
-end
-if Hero and Hero.GetPlayer and hero then
-local ok,player=pcall(Hero.GetPlayer,hero)
-if ok and player then
-return player
-end
-end
-return nil
-end
-local function getGemPhysical(courierPos,maxDistance)
-local list=PhysicalItems and PhysicalItems.GetAll and PhysicalItems.GetAll()or nil
-if not list then
-return nil
-end
-local bestPhysical=nil
-local bestDistance=math.huge
-for i=1,# list do
-local physical=list[i]
-if physical then
-local item=PhysicalItem.GetItem(physical)
-if item and Ability.GetName(item)=="item_gem"then
-local pos=Entity.GetAbsOrigin(physical)
-local dist=courierPos:Distance2D(pos)
-if dist<=maxDistance and dist<bestDistance then
-bestDistance=dist
-bestPhysical=physical
-end
-end
-end
-end
-return bestPhysical
-end
-local function courierHasGem(courier)
-if NPC.GetItem then
-local itemReal=NPC.GetItem(courier,"item_gem",true)
-if itemReal then
-return true
-end
-local itemAny=NPC.GetItem(courier,"item_gem",false)
-if itemAny then
-return true
-end
-end
-if NPC.GetItemByIndex then
-for i=0,20 do
-local item=NPC.GetItemByIndex(courier,i)
-if item and Ability.GetName(item)=="item_gem"then
-return true
-end
-end
-end
-return false
-end
-local function hasPhysicalItemByIndex(targetIndex)
-if targetIndex==nil or targetIndex<0 then
-return false
-end
-local list=PhysicalItems and PhysicalItems.GetAll and PhysicalItems.GetAll()or nil
-if not list then
-return false
-end
-for i=1,# list do
-local physical=list[i]
-if physical and Entity.GetIndex(physical)==targetIndex then
-return true
-end
-end
-return false
-end
-local function issuePickupOrder(player,orderType,target,pos,issuer,courier)
-Player.PrepareUnitOrders(
-player,
-orderType,
-target,
-pos,
-nil,
-issuer,
-courier,
-false,
-false,
-false,
-false,
-"auto_courier_pick_gem",
-true
-)
-end
-local function issueReturnToStash(courier,now,minDelay)
-if now-state.lastReturnOrderTime<math.max(minDelay,0.6)then
-return
-end
-if not(NPC and NPC.GetAbility and Ability and Ability.CastNoTarget)then
-return
-end
-local returnAbility=NPC.GetAbility(courier,"courier_return_stash_items")
-if not returnAbility then
-return
-end
-Ability.CastNoTarget(returnAbility,false,false,true,"auto_courier_return_stash")
-state.lastReturnOrderTime=now
-end
-local function initMenu()
-local root=Menu and Menu.Create and Menu.Create("Scripts","Utility")or nil
-if not root then
-return
-end
-local tab=root:Create("Courier Gem")
-if not tab or not tab.Create then
-return
-end
-local main=tab:Create("Main")
-if not main or not main.Create then
-return
-end
-local group=main:Create("Settings")
-if not group then
-return
-end
-local function makeSliderInt(container,name,min,max,default,fmt)
-if container and container.SliderInt then
-return container:SliderInt(name,min,max,default)
-end
-if container and container.Slider then
-return container:Slider(name,min,max,default,fmt)
-end
-if container and container.SliderFloat then
-return container:SliderFloat(name,min,max,default)
-end
-return nil
-end
-cfg.enabled=group.Switch and group:Switch("Enable",false)or nil
-cfg.anyMode=group.Switch and group:Switch("Work in any game mode",false)or nil
-cfg.maxDistance=makeSliderInt(group,"Search distance",1000,20000,18000,"%d")
-if not cfg.enabled or not cfg.anyMode or not cfg.maxDistance then
-return
-end
-local function updateControls()
-local enabled=cfg.enabled:Get()
-if cfg.anyMode.Disabled then
-cfg.anyMode:Disabled(not enabled)
-end
-if cfg.maxDistance.Disabled then
-cfg.maxDistance:Disabled(not enabled)
-end
-end
-if cfg.enabled.SetCallback then
-cfg.enabled:SetCallback(updateControls,true)
-end
-end
-function script.OnUpdate()
-if not cfg.enabled or not cfg.anyMode or not cfg.maxDistance then
-return
-end
-local now=GameRules.GetGameTime()
-if now<state.nextThink then
-return
-end
-state.nextThink=now+0.10
-if not cfg.enabled:Get()then
-state.lastTargetIndex=-1
-state.awaitingGemAfterPickup=false
-state.pendingPickupTargetIndex=-1
-return
-end
-if not Engine.IsInGame()then
-state.lastTargetIndex=-1
-state.awaitingGemAfterPickup=false
-state.pendingPickupTargetIndex=-1
-return
-end
-if not cfg.anyMode:Get()and not isTurboMode()then
-state.lastTargetIndex=-1
-state.awaitingGemAfterPickup=false
-state.pendingPickupTargetIndex=-1
-return
-end
-local hero=Heroes.GetLocal()
-if not hero or not Entity.IsAlive(hero)then
-return
-end
-local courier=Couriers.GetLocal and Couriers.GetLocal()or nil
-if not courier or not Entity.IsAlive(courier)then
-return
-end
-local minDelay=0.8
-if state.awaitingGemAfterPickup then
-if courierHasGem(courier)then
-issueReturnToStash(courier,now,minDelay)
-state.awaitingGemAfterPickup=false
-state.pendingPickupTargetIndex=-1
-return
-end
-if not hasPhysicalItemByIndex(state.pendingPickupTargetIndex)then
-if NPC and NPC.GetAbility and Ability and Ability.CastNoTarget then
-local returnAbility=NPC.GetAbility(courier,"courier_return_stash_items")
-if returnAbility then
-Ability.CastNoTarget(returnAbility,false,false,true,"auto_courier_return_canceled")
-state.lastReturnOrderTime=now
-end
-end
-state.awaitingGemAfterPickup=false
-state.pendingPickupTargetIndex=-1
-end
-return
-end
-local player=getLocalPlayer(hero)
-if not player then
-return
-end
-local orderType=resolvePickupOrder()
-local issuer=resolveIssuer()
-if orderType==nil or issuer==nil then
-return
-end
-local gemPhysical=getGemPhysical(Entity.GetAbsOrigin(courier),cfg.maxDistance:Get())
-if not gemPhysical then
-state.lastTargetIndex=-1
-return
-end
-local targetIndex=Entity.GetIndex(gemPhysical)
-if state.lastTargetIndex==targetIndex and(now-state.lastPickupOrderTime)<minDelay then
-return
-end
-issuePickupOrder(player,orderType,gemPhysical,Entity.GetAbsOrigin(gemPhysical),issuer,courier)
-state.lastTargetIndex=targetIndex
-state.lastPickupOrderTime=now
-state.awaitingGemAfterPickup=true
-state.pendingPickupTargetIndex=targetIndex
-end
-function script.OnGameEnd()
-state.nextThink=0
-state.lastTargetIndex=-1
-state.lastPickupOrderTime=0
-state.lastReturnOrderTime=0
-state.awaitingGemAfterPickup=false
-state.pendingPickupTargetIndex=-1
-end
-initMenu()
-script.__nexusStatus=function()return NX.L("宝石目标索引：","Gem target index: ")..tostring(state.lastTargetIndex or-1).."  /  "..(state.awaitingGemAfterPickup and NX.L("等待拾取确认","Awaiting pickup")or NX.L("扫描就绪","Scanning ready"))end
-return script
-end)
-NX.add("units","Unit Controller","Confirmed tower and barracks locks finish siege.","v2.1.0",function(Menu,Input)
-local script={}
-local tab=Menu.Create("Scripts","Scripts","Unit Controller","Main Settings")
-local main=tab:Create("Main")
-local ui={}
-ui.enable=main:Switch("Enable",true)
-ui.push=main:Bind("Assign Push to Selected Units",Enum.ButtonCode.KEY_NONE)
-ui.push:ToolTip("Assign only eligible owned units currently selected. Choose the nearest lane for each selected unit. Does not summon anything. Assigned units are deselected; other selected units are preserved.")
-ui.scout=main:Bind("Assign Scout to Selected Units",Enum.ButtonCode.KEY_NONE)
-ui.scout:ToolTip("Assign only eligible owned units currently selected. Scout off-lane around the hero, without attacking. Assigned units are deselected; other selected units are preserved.")
-ui.status=main:Switch("Show Unit Status",true)
-ui.debug=main:Switch("Debug",false)
-local invokerAlacrityTab=Menu.Create("Heroes","Hero List","Invoker"):Create("Alacrity")
-local alacrityPage=invokerAlacrityTab:Create("Main")
-ui.alacrity=alacrityPage:Switch("Auto Alacrity on Push Spirits",true)
-ui.alacrity:ToolTip("Auto-invokes Wex Wex Exort and casts Alacrity on ALL your push-assigned units (Forge Spirits, illusions, clones and other summons) that are alive, lack the Alacrity buff and are within Alacrity cast range of your Invoker. Fires only when no enemy hero is nearby. Linkage only: no panel, no ally/summon targeting beyond your managed push units.")
-ui.collect=main:Bind("Collect Nearby & Clear State",(Enum and Enum.ButtonCode and Enum.ButtonCode.KEY_E)or Enum.ButtonCode.KEY_NONE)
-ui.collect:ToolTip("When managed Push/Scout units exist and at least one is within Collect Radius of the hero, pressing this selects ALL owned controllable units within Collect Radius (all clones/summons, not only Forge Spirits) and clears ALL Push/Scout states. Manual orders no longer release control; use this key to take over.")
-ui.collectRadius=main:Slider("Collect Radius",500,3000,2000,"%d")
-ui.collectRadius:ToolTip("Distance from hero for Collect. Default 2000.")
-local F={}
-local S={released=false,units={},paths={},towers={},buildings={},nextScan=0,nextThink=0,logs={},
-creepIntent={},healthHistory={},message="Ready: select units, assign Push or Scout",sending=false,alacrity=nil,lastCollectAt=-10}
-local C={externalPause=4,heroAttackRetreat=2,scoutRadius=2500,scoutLaneMargin=400,scan=0.20,think=0.10,waveNear=1300,heroDanger=900,
-orderMin=0.35,moveRefresh=1.5,attackRefresh=2,tag="unit_controller_v210"}
-function F.call(fn,...)
-if type(fn)~="function"then return nil end
-local ok,a,b=pcall(fn,...);if ok then return a,b end
-end
-function F.now()return GameRules.GetGameTime()end
-function F.log(tag,text)
-local row=string.format("[Unit Controller] %.2f %s %s",F.now(),tag,tostring(text or""))
-S.logs[# S.logs+1]=row;if# S.logs>160 then table.remove(S.logs,1)end
-if ui.debug:Get()and Log and Log.Write then pcall(Log.Write,row)end
-end
-local logs=tab:Create("Logs")
-logs:Button("Export Debug Log",function()F.exportLog()end)
-ui.logPage=logs:Input("Log Page / Copy Instructions","Click Export Debug Log")
-ui.logText=logs:Input("Exported Log","")
-logs:Button("Previous Log Page",function()F.showLogPage(-1)end)
-logs:Button("Next Log Page",function()F.showLogPage(1)end)
-function F.showLogPage(delta)
-if not S.logPages then S.message="Click Export Debug Log first";return end
-S.logPage=math.max(1,math.min(# S.logPages,(S.logPage or 1)+(delta or 0)))
-local text=string.format("UNIT_LOG v2.1.0 PAGE %03d/%03d | ",S.logPage,# S.logPages)..S.logPages[S.logPage]
-ui.logText:Set(text)
-local ok=ui.logText:Get()==text
-ui.logPage:Set(string.format("Page %d/%d | Ctrl+A, Ctrl+C%s",S.logPage,# S.logPages,ok and""or" | WARNING: field truncated"))
-S.message=ok and"Log is ready in Exported Log; Ctrl+A, Ctrl+C"or"Log field truncated; smaller pages required"
-end
-function F.exportLog()
-local rows={"UNIT_LOG_BEGIN v2.1.0",string.format("time=%.3f enabled=%s released=%s",F.now(),tostring(ui.enable:Get()),tostring(S.released)),"status="..S.message}
-for e,u in pairs(S.units)do
-local pos=F.call(Entity.GetAbsOrigin,e)
-rows[# rows+1]=string.format("UNIT id=%s role=%s mode=%s xyz=%s status=%s target=%s scoutGoal=%s externalUntil=%s heroPressureUntil=%s siegeLock=%s",
-tostring(F.call(Entity.GetIndex,e)),tostring(u.role),tostring(u.mode),pos and string.format("%.1f,%.1f,%.1f",pos.x,pos.y,pos.z)or"nil",tostring(u.status),
-tostring(u.order and u.order.target and F.call(Entity.GetIndex,u.order.target)),u.scoutGoal and string.format("%.1f,%.1f",u.scoutGoal.x,u.scoutGoal.y)or"nil",tostring(u.externalUntil),tostring(u.heroPressure and u.heroPressure.untilAt),tostring(u.siegeLock and F.call(Entity.GetIndex,u.siegeLock.ent)))
-end
-for _,row in ipairs(S.logs)do rows[# rows+1]=row end
-rows[# rows+1]="UNIT_LOG_END"
-local full=table.concat(rows," || "):gsub("[\r\n]"," ")
-S.logSnapshot=full;S.logPage=1
-local size=math.max(64,# full)
-repeat
-S.logPages={};for i=1,# full,size do S.logPages[# S.logPages+1]=full:sub(i,i+size-1)end
-local text=string.format("UNIT_LOG v2.1.0 PAGE %03d/%03d | ",1,# S.logPages)..S.logPages[1]
-ui.logText:Set(text)
-if ui.logText:Get()==text or size<=64 then break end
-size=math.max(64,math.floor(size/2))
-until false
-F.showLogPage(0)
-end
-function F.copy(p)return Vector(p.x,p.y,p.z or 0)end
-function F.dist(a,b)local x,y=a.x-b.x,a.y-b.y;return math.sqrt(x*x+y*y)end
-function F.name(e)return F.call(NPC.GetUnitName,e)or""end
-function F.alive(e)return e and F.call(Entity.IsAlive,e)==true end
-function F.visible(e)
-if F.call(Entity.IsDormant,e)==true then return false end
-return F.call(NPC.IsVisible,e)~=false
-end
-function F.ground(p)
-local z=World and F.call(World.GetGroundZ,p.x,p.y)
-return Vector(p.x,p.y,type(z)=="number"and z or p.z or 0)
-end
-function F.build(points)
-local pts={};for _,p in ipairs(points)do pts[# pts+1]=F.copy(p)end
-if# pts<2 then return end
-if pts[1].x+pts[1].y>pts[# pts].x+pts[# pts].y then
-local rev={};for i=# pts,1,-1 do rev[# rev+1]=pts[i]end;pts=rev
-end
-local cum={0};for i=2,# pts do cum[i]=cum[i-1]+F.dist(pts[i-1],pts[i])end
-return{pts=pts,cum=cum,length=cum[# cum]}
-end
-function F.project(path,p)
-local best,s=math.huge,0
-for i=1,# path.pts-1 do
-local a,b=path.pts[i],path.pts[i+1];local x,y=b.x-a.x,b.y-a.y
-local l=x*x+y*y;local t=l>0 and math.max(0,math.min(1,((p.x-a.x)*x+(p.y-a.y)*y)/l))or 0
-local q=Vector(a.x+x*t,a.y+y*t,0);local d=F.dist(q,p)
-if d<best then best=d;s=path.cum[i]+(path.cum[i+1]-path.cum[i])*t end
-end
-return s,best
-end
-function F.at(path,s)
-s=math.max(0,math.min(path.length,s))
-for i=1,# path.pts-1 do
-if s<=path.cum[i+1]then
-local a,b=path.pts[i],path.pts[i+1]
-local t=(s-path.cum[i])/math.max(0.01,path.cum[i+1]-path.cum[i])
-return F.ground(Vector(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t))
-end
-end
-return F.ground(path.pts[# path.pts])
-end
-function F.paths()
-for _,manager in ipairs({LaneGroupsManager or{},LaneCreepsManager or{}})do
-for _,g in pairs(manager.all_groups or manager.list or{})do
-if g.lane and g.lane_path and# g.lane_path>1 and not S.livePaths then S.livePaths={}end
-if g.lane and g.lane_path and# g.lane_path>1 and not S.livePaths[g.lane]then
-S.livePaths[g.lane]=F.build(g.lane_path)
-end
-end
-end
-if not S.fallback then
-local function P(x,y)return Vector(x,y,128)end
-S.fallback={
-F.build({P(-6000,-4800),P(-6500,-1800),P(-6500,3500),P(-5700,5700),P(-2000,5900),P(4800,5800)}),
-F.build({P(-5400,-4900),P(-3300,-3000),P(-1100,-900),P(900,700),P(3100,2800),P(5200,4700)}),
-F.build({P(-4800,-6000),P(-1600,-6400),P(3600,-6300),P(5900,-5200),P(6200,-1500),P(6000,4800)})}
-end
-S.paths={}
-for i,p in ipairs(S.fallback)do S.paths[i]=(S.livePaths and S.livePaths[i])or p end
-S.pathSource=S.livePaths and"live lane paths + fallback"or"fallback lane corridors"
-end
-function F.nearestLane(pos)
-local best,lane=math.huge,2
-for i,p in ipairs(S.paths)do local _,d=F.project(p,pos);if d<best then best,lane=d,i end end
-return lane
-end
-function F.sameLane(p,lane)
-local _,d=F.project(S.paths[lane],p)
-return d<1600 and F.nearestLane(p)==lane
-end
-function F.offscreen(pos)
-local p,visible=F.call(Render.WorldToScreen,pos)
-if not p or visible~=true then return true end
-local size=F.call(Render.ScreenSize)
-return size and(p.x<0 or p.y<0 or p.x>size.x or p.y>size.y)or false
-end
-function F.order(u,kind,goal,target,now,urgent)
-local hero=Heroes.GetLocal();local player=Players.GetLocal();local pid=player and F.call(Player.GetPlayerID,player)
-if not ui.enable:Get()or not F.owned(u.ent,hero,pid)or not F.canAutomate(u,now)then return false end
-if u.role~="push"and
-(kind==Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_MOVE or kind==Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_TARGET)then return false end
-local pos=Entity.GetAbsOrigin(u.ent)
-local off=F.offscreen(pos)
-local old=u.order
-local same=old and old.kind==kind and old.target==target and(target~=nil or F.dist(old.goal,goal)<90)and old.off==off
-if old and not urgent and now-old.at<C.orderMin then return false end
-if same and not urgent then
-if kind==Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_TARGET then
-if F.call(NPC.IsAttacking,u.ent)==true or F.call(NPC.IsRunning,u.ent)==true or now-old.at<C.attackRefresh then return false end
-end
-if kind~=Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_TARGET and now-old.at<C.moveRefresh then return false end
-end
-local player=Players.GetLocal();if not player then return false end
-S.sending=true
-local ok,result=pcall(Player.PrepareUnitOrders,player,kind,target,goal,nil,
-Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY,u.ent,
-false,false,false,false,C.tag,off)
-S.sending=false
-if ok and result~=false then
-u.order={kind=kind,target=target,goal=F.copy(goal),at=now,off=off}
-F.log("ORDER",string.format("unit=%s kind=%s minimap=%s callback=false",tostring(F.call(Entity.GetIndex,u.ent)),tostring(kind),tostring(off)))
-return true
-end
-F.log("ORDER_FAILED",tostring(result));return false
-end
-function F.move(u,p,now,urgent)return F.order(u,Enum.UnitOrder.DOTA_UNIT_ORDER_MOVE_TO_POSITION,p,nil,now,urgent)end
-function F.holdFire(u,now,reason)
-if(u.lastHoldAt or-10)>now-0.10 then return end
-local attacking=F.call(NPC.IsAttacking,u.ent)==true
-local hold=u.order and u.order.kind==Enum.UnitOrder.DOTA_UNIT_ORDER_HOLD_POSITION
-if not hold or attacking then
-if F.order(u,Enum.UnitOrder.DOTA_UNIT_ORDER_HOLD_POSITION,Entity.GetAbsOrigin(u.ent),nil,now,true)then
-u.lastHoldAt=now;u.mode="hold";u.swingUntil=nil
-end
-end
-if reason then u.status=reason end
-end
-function F.scan(now)
-local h=Heroes.GetLocal();local player=Players.GetLocal()
-if not h or not player then return end
-local team=Entity.GetTeamNum(h);local pid=F.call(Player.GetPlayerID,player)
-local w={allies={},enemies={},heroes={},towers={},buildings={},team=team,hero=h}
-local list=F.call(NPCs.GetAll)or{}
-for _,e in pairs(list)do
-if F.alive(e)then
-local name=F.name(e);local et=Entity.GetTeamNum(e)
-if F.visible(e)then
-local pos=Entity.GetAbsOrigin(e)
-if F.call(NPC.IsLaneCreep,e)==true and not S.units[e]then
-local target=et==team and w.allies or(et~=4 and w.enemies or nil)
-if target then target[# target+1]={ent=e,pos=pos}end
-elseif F.call(NPC.IsHero,e)==true and et~=team and et~=4 and F.call(NPC.IsIllusion,e)~=true then
-w.heroes[# w.heroes+1]={ent=e,pos=pos}
-end
-if et~=team and et~=4 and F.isSiegeBuilding(e)then
-S.buildings[e]={ent=e,pos=F.copy(pos)}
-if F.call(NPC.IsTower,e)==true then S.towers[e]=S.buildings[e]end
-end
-end
-end
-end
-for e,t in pairs(S.towers)do
-if F.alive(e)then w.towers[# w.towers+1]=t else S.towers[e]=nil end
-end
-for e,b in pairs(S.buildings)do
-if F.alive(e)then w.buildings[# w.buildings+1]=b else S.buildings[e]=nil end
-end
-if Heroes.GetAll then
-for _,e in pairs(F.call(Heroes.GetAll)or{})do
-if F.alive(e)and F.visible(e)and Entity.GetTeamNum(e)~=team and F.call(NPC.IsIllusion,e)~=true then
-local present=false;for _,v in ipairs(w.heroes)do if v.ent==e then present=true;break end end
-if not present then w.heroes[# w.heroes+1]={ent=e,pos=Entity.GetAbsOrigin(e)}end
-end
-end
-end
-S.world=w
-end
-function F.towerRadius(t)return math.max(700,F.call(NPC.GetAttackRange,t.ent)or 700)+150 end
-function F.towerSafe(t,w)
-local target=Tower and F.call(Tower.GetAttackTarget,t.ent)
-if not target or not F.alive(target)or Entity.GetTeamNum(target)~=w.team or F.call(NPC.IsLaneCreep,target)~=true then return false end
-local count=0
-for _,a in ipairs(w.allies)do if F.dist(a.pos,t.pos)<1000 then count=count+1 end end
-return count>=2
-end
-function F.unsafe(pos,w)
-for _,t in ipairs(w.towers)do if F.dist(pos,t.pos)<F.towerRadius(t)and not F.towerSafe(t,w)then return t end end
-end
-function F.crossTower(from,to,w,allowEscape)
-local dx,dy=to.x-from.x,to.y-from.y
-local len=dx*dx+dy*dy
-if len<1 then return end
-for _,t in ipairs(w.towers)do
-local escaping=allowEscape and F.dist(from,t.pos)<F.towerRadius(t)and F.dist(to,t.pos)>F.towerRadius(t)+50
-if not F.towerSafe(t,w)and not escaping then
-local k=math.max(0,math.min(1,((t.pos.x-from.x)*dx+(t.pos.y-from.y)*dy)/len))
-local closest=Vector(from.x+dx*k,from.y+dy*k,0)
-if F.dist(closest,t.pos)<F.towerRadius(t)then return t end
-end
-end
-end
-function F.retreat(u,now,reason)
-local path=S.paths[u.lane];local pos=Entity.GetAbsOrigin(u.ent);local s=F.project(path,pos)
-local goal=F.at(path,s-u.dir*1100)
-if u.threat and F.dist(goal,u.threat)<F.dist(pos,u.threat)+100 then
-local dx,dy=pos.x-u.threat.x,pos.y-u.threat.y;local len=math.max(1,math.sqrt(dx*dx+dy*dy))
-goal=F.ground(Vector(pos.x+dx/len*1000,pos.y+dy/len*1000,pos.z))
-end
-u.status=reason
-local changed=u.mode~="retreat";u.mode="retreat"
-F.move(u,goal,now,changed)
-end
-function F.regularAlliedCreep(e,w)
-local name=string.lower(F.name(e)or"")
-return F.alive(e)and F.visible(e)and Entity.GetTeamNum(e)==w.team
-and F.call(NPC.IsLaneCreep,e)==true
-and not string.find(name,"siege",1,true)and not string.find(name,"catapult",1,true)
-end
-function F.towerAttackRadius(t)
-local r=F.call(NPC.GetAttackRange,t.ent)
-return type(r)=="number"and r>0 and r or 700
-end
-function F.towerAlliedCreep(t,w)
-local best,score
-for _,a in ipairs(w.allies)do
-if F.regularAlliedCreep(a.ent,w)then
-local d=F.dist(Entity.GetAbsOrigin(a.ent),t.pos)
-if d<=F.towerAttackRadius(t)and(not score or d<score)then best,score=a,d end
-end
-end
-return best
-end
-function F.isAncient(e)
-local name=F.name(e)
-return name=="npc_dota_goodguys_fort"or name=="npc_dota_badguys_fort"
-end
-function F.isCoreTower(e)
-local name=F.name(e)
-return name=="npc_dota_goodguys_tower4"or name=="npc_dota_badguys_tower4"
-end
-function F.isBaseObjective(e)return F.isAncient(e)or F.isCoreTower(e)end
-function F.isSiegeBuilding(e)
-return F.call(NPC.IsTower,e)==true or F.call(NPC.IsBarracks,e)==true or F.isBaseObjective(e)
-end
-function F.ancientGuarded(e,w)
-if not F.isAncient(e)then return false end
-for _,list in ipairs({w.buildings or{},w.towers or{}})do
-for _,b in ipairs(list)do
-if F.isCoreTower(b.ent)and F.alive(b.ent)and Entity.GetTeamNum(b.ent)~=w.team
-and Entity.GetTeamNum(b.ent)~=4 and F.dist(b.pos,Entity.GetAbsOrigin(e))<2200 then return true end
-end
-end
-return false
-end
-function F.atEnemyLaneEnd(u,pos)
-local path=u.lane and S.paths[u.lane]
-if not path then return false end
-local endpoint=u.dir==1 and path.pts[# path.pts]or path.pts[1]
-local progress=F.project(path,pos)
-local remaining=u.dir==1 and path.length-progress or progress
-return remaining<=900 and F.dist(pos,endpoint)<=1800
-end
-function F.buildingAttackable(e,w)
-if not F.alive(e)or not F.visible(e)or not F.isSiegeBuilding(e)then return false end
-local team=F.call(Entity.GetTeamNum,e)
-if team==w.team or team==4 or F.ancientGuarded(e,w)then return false end
-local states=Enum.ModifierState or{}
-for _,key in ipairs({"MODIFIER_STATE_INVULNERABLE","MODIFIER_STATE_ATTACK_IMMUNE","MODIFIER_STATE_OUT_OF_GAME"})do
-if states[key]~=nil and F.call(NPC.HasState,e,states[key])==true then return false end
-end
-return true
-end
-function F.pushNearbyWave(u,w)
-local pos=Entity.GetAbsOrigin(u.ent);local best,distance
-for _,a in ipairs(w.allies)do
-if F.alive(a.ent)and F.visible(a.ent)and Entity.GetTeamNum(a.ent)==w.team
-and F.call(NPC.IsLaneCreep,a.ent)==true and F.dist(pos,a.pos)<=C.waveNear
-and(not u.lane or F.sameLane(a.pos,u.lane))then
-local d=F.dist(pos,a.pos)
-if not distance or d<distance then best,distance=a,d end
-end
-end
-return best
-end
-function F.siegeFollowsWave(u,b,w,now)
-local distance=F.dist(Entity.GetAbsOrigin(u.ent),b.pos)
-local reach=F.attackReach(u.ent,b.ent)
-if reach and distance<=reach then return true end
-if distance<=1000 then
-if u.siegeObjective==b.ent and u.siegeCommitted then return true end
-if u.siegeHitTarget==b.ent and now-(u.siegeHitAt or-100)<2 then return true end
-if F.towerAlliedCreep(b,w)then return true end
-end
-return false
-end
-function F.pushTowerTarget(u,w)
-if u.role~="push"then return end
-local now=F.now();local pos=Entity.GetAbsOrigin(u.ent);local best,score
-local nearbyWave=F.pushNearbyWave(u,w)
-local laneEnd=F.atEnemyLaneEnd(u,pos)
-local seen={}
-for _,list in ipairs({w.buildings or{},w.towers or{}})do
-for _,b in ipairs(list)do
-if not seen[b.ent]then
-seen[b.ent]=true
-local distance=F.dist(pos,b.pos)
-local rejected=u.siegeRejected and(u.siegeRejected[b.ent]or 0)>now
-local core=F.isBaseObjective(b.ent)
-local seekRange=core and laneEnd and 4500 or 2000
-if distance<=seekRange and not rejected and F.buildingAttackable(b.ent,w)
-and(core or not nearbyWave or F.siegeFollowsWave(u,b,w,now))then
-local value=distance-(u.siegeObjective==b.ent and 350 or 0)
-if not score or value<score then best,score=b,value end
-end
-end
-end
-end
-return best
-end
-function F.siegeGroundHeight(p)
-local z=World and F.call(World.GetGroundZ,p.x,p.y)
-return type(z)=="number"and z or p.z or 0
-end
-function F.siegeLevel(pos,b)
-return math.abs(F.siegeGroundHeight(pos)-F.siegeGroundHeight(b.pos))<=64
-end
-function F.clearSiege(u)
-u.siegeLock=nil
-u.siegeObjective=nil;u.siegeCommitted=nil;u.siegeGoal=nil;u.siegeGoalAt=nil
-u.siegeMotionPos=nil;u.siegeMotionAt=nil;u.siegeApproachAt=nil
-u.siegeResetPending=nil;u.siegeResetAt=nil
-u.siegeHitTarget=nil;u.siegeHitAt=nil
-end
-function F.rejectSiege(u,b,now,reason)
-u.siegeRejected=u.siegeRejected or{};u.siegeRejected[b.ent]=now+5
-if u.siegeGoal then
-u.siegeStandRejected=u.siegeStandRejected or{}
-u.siegeStandRejected[# u.siegeStandRejected+1]={pos=F.copy(u.siegeGoal),untilAt=now+15}
-if# u.siegeStandRejected>8 then table.remove(u.siegeStandRejected,1)end
-end
-F.log("PUSH_SIEGE_BLOCKED",tostring(F.call(Entity.GetIndex,u.ent)).." "..reason)
-F.clearSiege(u)
-end
-function F.siegeCandidateAllowed(u,point,now)
-local blocked=u.siegeStandRejected or{}
-for i=# blocked,1,-1 do
-if blocked[i].untilAt<=now then table.remove(blocked,i)
-elseif F.dist(point,blocked[i].pos)<160 then return false end
-end
-return not GridNav or F.call(GridNav.IsTraversable,point)~=false
-end
-function F.siegeStandPoint(u,b,now)
-local pos=Entity.GetAbsOrigin(u.ent)
-if u.siegeGoal and now-(u.siegeGoalAt or 0)<1 and F.dist(pos,u.siegeGoal)>45 then return u.siegeGoal end
-local reach=F.attackReach(u.ent,b.ent)
-if not reach then return nil,"missing attack range"end
-local hull=F.call(NPC.GetHullRadius,b.ent)or 80
-local inner=math.max(120,hull+55)
-local radius=math.max(inner,reach-65)
-local points={}
-for _,r in ipairs({radius,math.max(inner,radius*0.65)})do
-for i=0,23 do
-local angle=i*math.pi/12
-local p=F.ground(Vector(b.pos.x+math.cos(angle)*r,b.pos.y+math.sin(angle)*r,b.pos.z))
-if F.dist(p,b.pos)<=reach-20 and F.siegeLevel(p,b)
-and F.siegeCandidateAllowed(u,p,now)then
-points[# points+1]={pos=p,score=F.dist(pos,p)}
-end
-end
-end
-table.sort(points,function(a,c)return a.score<c.score end)
-local goal,best
-for i=1,math.min(6,# points)do
-local row=points[i];local cost=row.score
-if cost and(not best or cost<best)then goal,best=row.pos,cost end
-end
-if goal then u.siegeGoal=F.copy(goal);u.siegeGoalAt=now;return goal end
-return nil,"no valid same-height attack position candidate"
-end
-function F.pushSiege(u,w,now,b)
-local pos=Entity.GetAbsOrigin(u.ent);local reach=F.attackReach(u.ent,b.ent)
-local inReach=reach and F.dist(pos,b.pos)<=reach
-local level=F.siegeLevel(pos,b)
-local waveCommit=F.dist(pos,b.pos)<=1000 and F.call(NPC.IsTower,b.ent)==true and F.towerAlliedCreep(b,w)~=nil
-local hitCommit=u.siegeHitTarget==b.ent and now-(u.siegeHitAt or-100)<2 and F.dist(pos,b.pos)<=1000
-if u.siegeObjective~=b.ent then
-F.clearSiege(u);u.siegeObjective=b.ent
-F.log("PUSH_SIEGE_TARGET",string.format("unit=%s building=%s",tostring(F.call(Entity.GetIndex,u.ent)),tostring(F.call(Entity.GetIndex,b.ent))))
-end
-if inReach or waveCommit or hitCommit then u.siegeCommitted=true end
-F.clearLaneCover(u);u.coverRejected=nil;u.pushCoverActive=nil;u.pushCoverWaitUntil=nil
-u.towerEvade=nil;u.towerThreat=nil;u.towerResetPending=nil
-u.fleeUntil=nil;u.threat=nil
-if not inReach or not level then
-local goal,reason=F.siegeStandPoint(u,b,now)
-if not goal then F.rejectSiege(u,b,now,reason);return false end
-if not u.siegeMotionPos or F.dist(pos,u.siegeMotionPos)>50 then
-u.siegeMotionPos=F.copy(pos);u.siegeMotionAt=now
-end
-u.siegeApproachAt=u.siegeApproachAt or now
-if now-(u.siegeMotionAt or now)>3 or now-u.siegeApproachAt>15 then
-F.rejectSiege(u,b,now,"approach blocked or timed out");return false
-end
-local changed=u.mode~="siegeApproach"or not u.order or F.dist(u.order.goal,goal)>90
-u.mode="siegeApproach";u.status=not level and"Push: climb to building high ground"or"Push: approach enemy structure"
-u.siegeResetPending=nil
-F.move(u,goal,now,changed);return true
-end
-u.siegeMotionPos=nil;u.siegeMotionAt=nil;u.siegeApproachAt=nil
-local resume=u.siegeResetPending;u.siegeResetPending=nil
-local aggressor=F.pushTowerAggressor(u,w,now)
-local recipient=aggressor and F.towerAlliedCreep(aggressor,w)or nil
-local winding=(u.pushWindupUntil or 0)>now
-local readySoon=u.pushNextAttackAt and u.pushNextAttackAt<=now+0.12
-if not resume and recipient and not winding and not readySoon and now-(u.siegeResetAt or-100)>=2.5 then
-if F.order(u,Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_TARGET,recipient.pos,recipient.ent,now,true)then
-u.siegeResetPending=true;u.siegeResetAt=now;u.mode="siegeReset"
-u.status="Push: allied-creep aggro reset; remain under tower"
-F.log("PUSH_SIEGE_RESET",tostring(F.call(Entity.GetIndex,u.ent)));return true
-end
-end
-local changed=resume or u.mode~="siege"or not u.order or u.order.target~=b.ent
-u.mode="siege";u.status="Push: enemy structure priority"
-F.order(u,Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_TARGET,b.pos,b.ent,now,changed)
-return true
-end
-function F.recordTowerAggro(source,target,now)
-local u=target and S.units[target]
-if u and u.role=="push"and source and F.call(NPC.IsTower,source)==true then
-u.towerThreat={ent=source,untilAt=now+1.2}
-end
-end
-function F.pushTowerAggressor(u,w,now)
-for _,t in ipairs(w.towers)do
-if F.alive(t.ent)then
-local target=Tower and F.call(Tower.GetAttackTarget,t.ent)
-if target==u.ent then return t end
-if u.towerThreat and u.towerThreat.ent==t.ent then
-if target~=nil and target~=u.ent then u.towerThreat=nil
-elseif now<u.towerThreat.untilAt then return t
-else u.towerThreat=nil end
-end
-end
-end
-end
-function F.pushCoverTowerBlocked(u,w,from,to)
-for _,t in ipairs(w.towers)do
-local target=Tower and F.call(Tower.GetAttackTarget,t.ent)
-local attacking=target==u.ent or(u.towerEvade and u.towerEvade==t.ent)
-if attacking and F.dist(to,t.pos)+20<F.dist(from,t.pos)then return t end
-end
-end
-function F.pushEvadeTower(u,w,now,tower)
-local pos=Entity.GetAbsOrigin(u.ent)
-local newThreat=u.towerEvade~=tower.ent
-if newThreat then u.towerResetCount=0;u.towerResetAt=nil end
-u.towerEvade=tower.ent;u.coverThreatSource=tower.ent
-local goal=F.findAllyCover(u,w,now,tower.pos,false)
-local recipient=F.towerAlliedCreep(tower,w)
-if recipient and(u.towerResetCount or 0)<2 and now-(u.towerResetAt or-10)>=1 then
-if F.order(u,Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_TARGET,recipient.pos,recipient.ent,now,true)then
-u.towerResetCount=(u.towerResetCount or 0)+1;u.towerResetAt=now
-u.towerResetPending=true;u.mode="towerReset"
-u.status="Push: attempt tower aggro reset on allied creep"
-F.log("PUSH_TOWER_RESET",string.format("unit=%s ally=%s attempt=%d",tostring(F.call(Entity.GetIndex,u.ent)),tostring(F.call(Entity.GetIndex,recipient.ent)),u.towerResetCount))
-return
-end
-end
-local resetPending=u.towerResetPending;u.towerResetPending=nil
-local usingCover=goal~=nil
-if not goal then
-local length=F.dist(pos,tower.pos)
-local dx,dy
-if length>1 then dx,dy=(pos.x-tower.pos.x)/length,(pos.y-tower.pos.y)/length
-else
-local path=S.paths[u.lane]
-local back=path and F.at(path,F.project(path,pos)-u.dir*400)or Entity.GetAbsOrigin(w.hero)
-length=math.max(1,F.dist(back,tower.pos));dx,dy=(back.x-tower.pos.x)/length,(back.y-tower.pos.y)/length
-end
-local radius=F.towerRadius(tower)+140
-goal=F.ground(Vector(tower.pos.x+dx*radius,tower.pos.y+dy*radius,pos.z))
-end
-local urgent=newThreat or resetPending or u.mode~="towerEvade"
-u.mode="towerEvade"
-local text=usingCover and"Push: tower targets spirit; behind allied creep"or"Push: tower targets spirit; leave attack range"
-u.status=text
-if F.dist(pos,goal)<=45 then F.holdFire(u,now,text)else F.move(u,goal,now,urgent)end
-if now-(u.lastTowerEvadeLog or-10)>1 then
-u.lastTowerEvadeLog=now
-F.log("PUSH_TOWER_AGGRO",string.format("unit=%s tower=%s cover=%s",tostring(F.call(Entity.GetIndex,u.ent)),tostring(F.call(Entity.GetIndex,tower.ent)),tostring(usingCover)))
-end
-end
-function F.pushCreepCover(u,w,now)
-local risk=F.laneRisk(u,w,now)
-u.laneRisk=risk.reason
-if risk.heroRisk and F.alive(w.hero)then
-F.clearLaneCover(u);u.coverRejected=nil;u.pushCoverActive=nil;u.pushCoverWaitUntil=nil
-return false
-end
-if not risk.threat then
-if u.pushCoverActive then
-F.clearLaneCover(u);u.coverRejected=nil;u.pushCoverActive=nil
-u.pushCoverWaitUntil=now+0.35
-F.holdFire(u,now,"Push: aggro no longer observed; resume shortly")
-F.log("PUSH_COVER_CLEAR",tostring(F.call(Entity.GetIndex,u.ent)).." stop cover retreat")
-return true
-end
-if(u.pushCoverWaitUntil or 0)>now then
-F.holdFire(u,now,"Push: waiting after cover");return true
-end
-u.pushCoverWaitUntil=nil
-return false
-end
-local oldCover=u.coverCreep
-u.coverThreatSource=risk.source
-local goal=F.findAllyCover(u,w,now,risk.pos,false)
-local usingCover=goal~=nil
-if not goal then
-local path=S.paths[u.lane];local pos=Entity.GetAbsOrigin(u.ent)
-if path then goal=F.at(path,F.project(path,pos)-u.dir*450)end
-if risk.pos and(not goal or F.dist(goal,risk.pos)<F.dist(pos,risk.pos)+80)then
-local length=math.max(1,F.dist(pos,risk.pos))
-goal=F.ground(Vector(pos.x+(pos.x-risk.pos.x)/length*400,pos.y+(pos.y-risk.pos.y)/length*400,pos.z))
-end
-goal=goal or F.copy(pos)
-end
-local pos=Entity.GetAbsOrigin(u.ent)
-if F.pushCoverTowerBlocked(u,w,pos,goal)then
-F.holdFire(u,now,"Push: cover moves closer to attacking tower; waiting");return true
-end
-local urgent=not u.pushCoverActive or oldCover~=u.coverCreep
-u.pushCoverActive=true;u.pushCoverWaitUntil=nil
-local label=usingCover and"Push: behind allied creep; waiting for aggro switch"or"Push: drop creep aggro (no allied cover)"
-u.status=label;u.mode="pushCover"
-if F.dist(pos,goal)<=45 then F.holdFire(u,now,label)
-else F.move(u,goal,now,urgent)end
-if now-(u.lastPushCoverLog or-10)>1 then
-u.lastPushCoverLog=now
-F.log("PUSH_COVER_RETREAT",tostring(F.call(Entity.GetIndex,u.ent)).." "..label)
-end
-return true
-end
-function F.recordSiegeLock(record,target,now,evidence)
-if not record or record.role~="push"or not F.canAutomate(record,now)or not target then return false end
-if record.siegeObjective~=target or not F.alive(target)or not F.visible(target)then return false end
-if F.call(NPC.IsTower,target)~=true and F.call(NPC.IsBarracks,target)~=true and not F.isCoreTower(target)then return false end
-if Entity.GetTeamNum(target)==Entity.GetTeamNum(record.ent)or Entity.GetTeamNum(target)==4 then return false end
-if not record.siegeLock or record.siegeLock.ent~=target then
-record.siegeLock={ent=target,confirmedAt=now,evidence=evidence}
-F.log("SIEGE_LOCK",string.format("unit=%s structure=%s evidence=%s",tostring(F.call(Entity.GetIndex,record.ent)),tostring(F.call(Entity.GetIndex,target)),evidence))
-end
-return true
-end
-function F.lockedSiegeTarget(record,w)
-local lock=record.siegeLock;if not lock then return end
-local pos=F.call(Entity.GetAbsOrigin,lock.ent)
-local reach=F.attackReach(record.ent,lock.ent)
-if record.siegeObjective~=lock.ent or not pos or not F.buildingAttackable(lock.ent,w)
-or F.dist(Entity.GetAbsOrigin(record.ent),pos)>math.max(1000,(reach or 0)+150)then
-record.siegeLock=nil
-F.log("SIEGE_UNLOCK","unit="..tostring(F.call(Entity.GetIndex,record.ent)).." target invalid, changed or too far")
-return
-end
-return{ent=lock.ent,pos=pos}
-end
-function F.think(u,w,now)
-if not F.canAutomate(u,now)then return end
-u.retired=nil;u.safeGoal=nil
-local pos=Entity.GetAbsOrigin(u.ent);local path=S.paths[u.lane]
-local pressure=u.heroPressure
-local locked=F.lockedSiegeTarget(u,w)
-if locked and F.pushSiege(u,w,now,locked)then
-if u.mode=="siege"then u.status="Push: confirmed tower / barracks lock; finish siege"end
-return
-end
-if pressure and now<pressure.untilAt then
-F.clearSiege(u);F.clearLaneCover(u)
-u.pushCoverActive=nil;u.pushCoverWaitUntil=nil;u.siegeResetPending=nil;u.towerResetPending=nil
-u.threat=pressure.pos
-F.retreat(u,now,"Retreat: confirmed enemy hero attack")
-return
-end
-u.heroPressure=nil;u.threat=nil;u.fleeUntil=nil
-local building=F.pushTowerTarget(u,w)
-local clearTarget=building and not F.pushNearbyWave(u,w)and F.pushEnemyWave(u,w)or nil
-if clearTarget then
-local changed=u.mode~="clearWave"or not u.order or u.order.target~=clearTarget.ent
-F.clearLaneCover(u);u.coverRejected=nil;u.pushCoverActive=nil;u.pushCoverWaitUntil=nil
-u.towerEvade=nil;u.towerResetPending=nil;u.siegeResetPending=nil
-u.mode="clearWave";u.status="Push: tank and clear enemy wave before building"
-F.order(u,Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_TARGET,clearTarget.pos,clearTarget.ent,now,changed)
-return
-end
-if building and F.pushSiege(u,w,now,building)then return end
-local hadReset=u.siegeResetPending
-F.clearSiege(u)
-if hadReset then F.holdFire(u,now,"Push: end allied reset; no eligible building")end
-local aggressor=F.pushTowerAggressor(u,w,now)
-if aggressor then F.pushEvadeTower(u,w,now,aggressor);return end
-if u.towerEvade then
-if u.towerResetPending then F.holdFire(u,now,"Push: end allied-creep aggro reset")end
-u.towerResetPending=nil;u.towerResetCount=nil;u.towerResetAt=nil
-u.towerEvade=nil;F.clearLaneCover(u);u.coverRejected=nil
-F.log("PUSH_TOWER_CLEAR",tostring(F.call(Entity.GetIndex,u.ent)).." tower no longer observed targeting spirit")
-end
-if F.pushCreepCover(u,w,now)then return end
-local wave,wd
-for _,a in ipairs(w.allies)do
-local d=F.dist(pos,a.pos)
-if d<=C.waveNear and F.sameLane(a.pos,u.lane)and(not wd or d<wd)then wave,wd=a,d end
-end
-local target,td
-for _,e in ipairs(w.enemies)do
-local d=F.dist(pos,e.pos)
-if d<1100 and F.sameLane(e.pos,u.lane)and not F.unsafe(e.pos,w)and not F.crossTower(pos,e.pos,w)and(not td or d<td)then target,td=e,d end
-end
-local progress=F.project(path,pos)
-local goal
-if wave then
-local front=F.project(path,wave.pos)
-for _,a in ipairs(w.allies)do
-if F.dist(a.pos,wave.pos)<650 and F.sameLane(a.pos,u.lane)then
-local s=F.project(path,a.pos)
-if(s-front)*u.dir>0 then front=s end
-end
-end
-goal=F.at(path,front-u.dir*200)
-u.status="Pushing with allied wave"
-if target and(F.project(path,target.pos)-front)*u.dir>650 then target=nil end
-else goal=F.at(path,progress+u.dir*600);u.status="Solo lane clear"end
-if target then
-u.mode="attack"
-F.order(u,Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_TARGET,target.pos,target.ent,now,false);return
-end
-if wave then
-if F.dist(pos,goal)>180 then u.mode="move";F.move(u,goal,now,false)
-elseif u.mode~="hold"then u.mode="hold";F.order(u,Enum.UnitOrder.DOTA_UNIT_ORDER_HOLD_POSITION,pos,nil,now,false)end
-else
-u.mode="push"
-F.order(u,Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_MOVE,goal,nil,now,false)
-end
-end
-function F.coverDamage(source,target)
-local raw=F.call(NPC.GetTrueDamage,source)
-if type(raw)~="number"or raw<=0 then return nil end
-local armor=F.call(NPC.GetPhysicalArmorValue,target,false)
-local mult=F.call(NPC.GetArmorDamageMultiplier,target)
-if type(armor)=="number"then mult=1-0.06*armor/(1+0.06*math.abs(armor))end
-if type(mult)~="number"or mult<=0 then return nil end
-return raw*mult
-end
-function F.unitNumber(e,key)
-if not S.unitKV and KV_LIB and type(KV_LIB.GetKV)=="function"then
-local all=F.call(KV_LIB.GetKV,KV_LIB,"npc_units")
-if type(all)=="table"then S.unitKV=all.DOTAUnits or all end
-end
-local rows=S.unitKV
-if not rows then return end
-local name=F.name(e);local seen={}
-for _=1,8 do
-if seen[name]then return end;seen[name]=true
-local row=rows[name];if type(row)~="table"then return end
-local n=tonumber(row[key]);if n then return n end
-name=row.include_keys_from;if type(name)~="string"then return end
-end
-end
-function F.attackPoint(e)
-local point=F.call(NPC.GetAttackAnimPoint,e)
-if type(point)~="number"or point<=0 then point=F.unitNumber(e,"AttackAnimationPoint")end
-if type(point)~="number"or point<=0 then return nil end
-local speed=F.call(NPC.GetAttackSpeed,e,false)
-if type(speed)=="number"and speed>10 then return math.max(0.03,point*100/speed)end
-local base=F.call(NPC.GetAttackTime,e)
-local interval=F.call(NPC.GetSecondsPerAttack,e,false)
-if type(base)=="number"and base>0 and type(interval)=="number"and interval>0 then point=point*interval/base end
-return point
-end
-function F.effectiveRange(e)
-local base=F.call(NPC.GetAttackRange,e)
-local bonus=F.call(NPC.GetAttackRangeBonus,e)
-base=type(base)=="number"and base==base and base or 0
-bonus=type(bonus)=="number"and bonus==bonus and bonus or 0
-if F.name(e)=="npc_dota_invoker_forged_spirit"then
-local dynamic=F.call(Entity.GetField,e,"m_iAttackRange")
-if type(dynamic)=="number"and dynamic>0 then return dynamic+bonus,"LIVE_ATTACK_RANGE_FIELD",base,bonus end
-end
-local total=base+bonus
-if total>0 then return total,"API_BASE_PLUS_BONUS",base,bonus end
-local kv=F.unitNumber(e,"AttackRange")
-if type(kv)=="number"and kv>0 and kv+bonus>0 then return kv+bonus,"LIVE_KV_PLUS_BONUS",base,bonus end
-if F.name(e)=="npc_dota_invoker_forged_spirit"then
-local u=S.units[e]
-local h=Heroes.GetLocal();local q=h and F.call(NPC.GetAbility,h,"invoker_quas")
-local level=(u and u.summonQuas)or(q and F.call(Ability.GetLevel,q))
-local ab=h and F.call(NPC.GetAbility,h,"invoker_forge_spirit")
-if ab and type(level)=="number"and level>=1 then
-local value
-if type(Ability.GetLevelSpecialValueFor)=="function"then
-value=F.call(Ability.GetLevelSpecialValueFor,ab,"spirit_attack_range",math.floor(level)-1)
-end
-if(type(value)~="number"or value<=0)and type(Ability.GetSpecialValueFor)=="function"then
-value=F.call(Ability.GetSpecialValueFor,ab,"spirit_attack_range",math.floor(level)-1)
-end
-if type(value)=="number"and value>0 then
-if u then u.forgeRange=u.forgeRange or value end
-return(u and u.forgeRange or value),"FORGE_SPECIAL_QUAS_"..tostring(level),base,bonus
-end
-local known={305,360,415,470,525,580,635,690,745}
-value=known[math.floor(level)]
-if value then return value,"FORGE_QUAS_TABLE_"..tostring(level),base,bonus end
-end
-end
-return nil,"NO_VALID_RANGE",base,bonus
-end
-function F.attackReach(source,target)
-local range=F.effectiveRange(source)
-if not range then return end
-local a=F.call(NPC.GetHullRadius,source)
-local b=F.call(NPC.GetHullRadius,target)
-a=type(a)=="number"and math.max(0,a)or 0
-b=type(b)=="number"and math.max(0,b)or 0
-return range+a+b+2
-end
-function F.observeLaneHealth(w,now)
-local function sample(e)
-local hp=F.call(Entity.GetHealth,e)
-if type(hp)~="number"then return end
-local old=S.healthHistory[e]
-if old and now>old.at then
-local loss=old.hp-hp
-if loss>0 then old.rate=loss/math.max(0.03,now-old.at);old.hurt=now end
-if now-(old.hurt or-10)>1 then old.rate=0 end
-old.hp=hp;old.at=now
-else S.healthHistory[e]={hp=hp,at=now,rate=0}end
-end
-if F.alive(w.hero)then sample(w.hero)end
-for e in pairs(S.units)do sample(e)end
-for e in pairs(S.healthHistory)do if not F.alive(e)then S.healthHistory[e]=nil end end
-for e,r in pairs(S.creepIntent)do if r.untilAt<now or not F.alive(e)or not F.alive(r.target)then S.creepIntent[e]=nil end end
-end
-function F.nearManagedSpirit(pos,radius)
-for e in pairs(S.units)do
-if F.alive(e)and F.dist(pos,Entity.GetAbsOrigin(e))<=radius then return true end
-end
-return false
-end
-function F.creepAnimation(data)
-if not ui.enable:Get()or S.released or not data or not data.unit or not F.isAttackAnimation(data)then return end
-local source=data.unit
-if F.call(NPC.IsLaneCreep,source)~=true or not F.visible(source)then return end
-local w=S.world;if not w then return end
-local pos=Entity.GetAbsOrigin(source)
-if not F.nearManagedSpirit(pos,1500)then return end
-local target=F.call(NPC.FindFacingNPC,source,source,Enum.TeamType and Enum.TeamType.TEAM_ENEMY,20,1100)
-if not target or not F.alive(target)or not F.visible(target)or Entity.GetTeamNum(target)==Entity.GetTeamNum(source)then return end
-local now=F.now();local point=math.max(0.03,tonumber(data.castpoint)or F.attackPoint(source)or 0.3)
-local old=S.creepIntent[source]
-if old and now-(old.animationAt or-10)<point*0.7 then return end
-S.creepIntent[source]={target=target,untilAt=now+1.8,animationAt=now,evidence="facing_estimate"}
-end
-function F.heroHasNearbyLaneCreep(w)
-if not F.alive(w.hero)then return false end
-local hp=Entity.GetAbsOrigin(w.hero)
-for _,ally in ipairs(w.allies)do
-if F.alive(ally.ent)and Entity.GetTeamNum(ally.ent)==Entity.GetTeamNum(w.hero)
-and F.call(NPC.IsLaneCreep,ally.ent)==true
-and F.dist(Entity.GetAbsOrigin(ally.ent),hp)<=1000 then return true end
-end
-return false
-end
-function F.laneRisk(u,w,now)
-local pos=Entity.GetAbsOrigin(u.ent);local heroPos=Entity.GetAbsOrigin(w.hero)
-local result={reason="clear"};local nearest=math.huge
-local heroHasCreeps=F.heroHasNearbyLaneCreep(w)
-local hurt=S.healthHistory[u.ent]
-for _,v in ipairs(w.enemies)do
-if F.alive(v.ent)and F.visible(v.ent)and F.dist(v.pos,pos)<1100 then
-local intent=S.creepIntent[v.ent]
-local current=intent and intent.untilAt>=now and intent.target
-local threat=current==u.ent
-local heroTarget=current==w.hero
-if hurt and now-(hurt.hurt or-10)<0.8 and F.dist(v.pos,pos)<800 then threat=true end
-local alternative=false
-local spiritD=F.dist(v.pos,pos);local heroD=F.dist(v.pos,heroPos)
-for _,ally in ipairs(w.allies)do
-if ally.ent~=current and F.alive(ally.ent)and F.dist(v.pos,ally.pos)<math.min(spiritD,heroD)+100 then
-local ahp=F.call(Entity.GetHealth,ally.ent)or 0
-if ahp>(F.coverDamage(v.ent,ally.ent)or 0)*1.5 then alternative=true;break end
-end
-end
-local heroRisk=not heroHasCreeps and(heroTarget or(threat and not alternative and heroD<800))
-if threat or heroTarget then
-if spiritD<nearest or heroRisk then
-result.pos=v.pos;result.source=v.ent;nearest=spiritD
-end
-result.threat=result.threat or threat
-result.heroRisk=result.heroRisk or heroRisk
-end
-end
-end
-result.reason=result.heroRisk and"SHIELD HERO"or(result.threat and"CREEP AGGRO"or"clear")
-return result
-end
-function F.clearLaneCover(u)
-if u.coverGoal then u.walkGoal=nil;u.walkStarted=nil end
-u.coverCreep=nil;u.coverGoal=nil;u.coverSince=nil;u.coverArrivedAt=nil
-end
-function F.allyCoverPoint(u,ally,w,threat,critical)
-local e=ally.ent
-if not F.regularAlliedCreep(e,w)then return end
-if u.towerEvade then
-local towerPos=Entity.GetAbsOrigin(u.towerEvade)
-if F.dist(Entity.GetAbsOrigin(e),towerPos)>F.towerAttackRadius({ent=u.towerEvade})then return end
-end
-local pos=Entity.GetAbsOrigin(u.ent);local ap=Entity.GetAbsOrigin(e)
-if F.dist(pos,ap)>850 or F.dist(ap,threat)>1000 then return end
-local health=F.call(Entity.GetHealth,e);local maximum=F.call(Entity.GetMaxHealth,e)
-local hit=F.coverDamage(u.coverThreatSource or u.ent,e)
-if type(health)~="number"or health<=0 then return end
-if type(maximum)=="number"and maximum>0 and health/maximum<0.25 then return end
-if hit and health<=hit*1.25 then return end
-local length=F.dist(ap,threat);if length<60 then return end
-local dx,dy=(ap.x-threat.x)/length,(ap.y-threat.y)/length
-local goal=F.ground(Vector(ap.x+dx*170,ap.y+dy*170,ap.z))
-local px,py=pos.x-ap.x,pos.y-ap.y
-if px*dx+py*dy>=90 and math.abs(px*dy-py*dx)<200 then goal=F.copy(pos)end
-if F.dist(goal,threat)+20<F.dist(pos,threat)then return end
-if u.role=="push"and u.lane and not F.sameLane(ap,u.lane)then return end
-if u.role=="push"then
-if F.pushCoverTowerBlocked(u,w,pos,goal)then return end
-elseif F.unsafe(goal,w)or F.crossTower(pos,goal,w,true)then return end
-if u.role~="push"then
-for _,v in ipairs(w.heroes)do
-if F.dist(goal,v.pos)<(critical and C.heroDanger or 450)then return end
-end
-end
-return goal
-end
-function F.findAllyCover(u,w,now,threat,critical)
-if not threat then return end
-u.coverRejected=u.coverRejected or{}
-for e,untilAt in pairs(u.coverRejected)do if untilAt<=now or not F.alive(e)then u.coverRejected[e]=nil end end
-if u.coverCreep and u.coverArrivedAt and now-u.coverArrivedAt>=0.8 then
-u.coverRejected[u.coverCreep]=now+2
-F.log("PUSH_COVER_RETRY",tostring(F.call(Entity.GetIndex,u.ent)).." still targeted behind previous cover")
-F.clearLaneCover(u)
-end
-local best,bestGoal,bestScore
-for _,a in ipairs(w.allies)do
-if(u.coverRejected[a.ent]or 0)<=now then
-local goal=F.allyCoverPoint(u,a,w,threat,critical)
-if goal then
-local score=F.dist(Entity.GetAbsOrigin(u.ent),goal)+F.dist(a.pos,threat)*0.15
-if a.ent==u.coverCreep then score=score-100 end
-if not bestScore or score<bestScore then best,bestGoal,bestScore=a.ent,goal,score end
-end
-end
-end
-if best then
-if best~=u.coverCreep then
-u.coverCreep=best;u.coverSince=now;u.coverArrivedAt=nil;u.walkGoal=nil;u.walkStarted=nil
-F.log("PUSH_COVER",string.format("unit=%s behind allied creep=%s",tostring(F.call(Entity.GetIndex,u.ent)),tostring(F.call(Entity.GetIndex,best))))
-end
-u.coverGoal=F.copy(bestGoal)
-if F.dist(Entity.GetAbsOrigin(u.ent),bestGoal)<=45 then u.coverArrivedAt=u.coverArrivedAt or now end
-return bestGoal
-end
-F.clearLaneCover(u)
-end
-function F.pushEnemyWave(u,w)
-local pos=Entity.GetAbsOrigin(u.ent);local best,dist
-local previous=u.mode=="clearWave"and u.order and u.order.target
-for _,v in ipairs(w.enemies)do
-if F.alive(v.ent)and F.visible(v.ent)and F.call(NPC.IsLaneCreep,v.ent)==true
-and Entity.GetTeamNum(v.ent)~=w.team then
-local current=F.call(Entity.GetAbsOrigin,v.ent)
-local d=current and F.dist(pos,current)
-if d and d<=1000 then
-if v.ent==previous then return{ent=v.ent,pos=current}end
-if not dist or d<dist then best={ent=v.ent,pos=current};dist=d end
-end
-end
-end
-return best
-end
-function F.scoutHeading(hero,now)
-local pos=Entity.GetAbsOrigin(hero);local previous=S.scoutMotion
-local dx,dy
-if previous and now>previous.at and now-previous.at<=0.5 then
-local distance=F.dist(pos,previous.pos)
-if distance>=4 and distance<1000 then dx,dy=(pos.x-previous.pos.x)/distance,(pos.y-previous.pos.y)/distance end
-end
-if not dx then
-local front=F.call(Entity.GetForwardPosition,hero,100)
-if not front then
-local rotation=F.call(Entity.GetRotation,hero)
-local vector=rotation and F.call(rotation.GetForward,rotation)
-if vector then front=Vector(pos.x+vector.x*100,pos.y+vector.y*100,pos.z)end
-end
-local distance=front and F.dist(front,pos)or 0
-if distance>0.01 then dx,dy=(front.x-pos.x)/distance,(front.y-pos.y)/distance end
-end
-dx=dx or(previous and previous.dx)or(Entity.GetTeamNum(hero)==2 and 0.7071 or-0.7071)
-dy=dy or(previous and previous.dy)or dx
-S.scoutMotion={pos=F.copy(pos),at=now,dx=dx,dy=dy}
-return dx,dy
-end
-function F.scoutGoalSafe(u,goal,w)
-if GridNav and F.call(GridNav.IsTraversable,goal)==false then return false end
-if F.unsafe(goal,w)or F.crossTower(Entity.GetAbsOrigin(u.ent),goal,w,true)then return false end
-for _,v in ipairs(w.heroes)do if F.dist(goal,v.pos)<450 then return false end end
-return true
-end
-function F.scoutCell(pos)
-return tostring(math.floor(pos.x/400))..":"..tostring(math.floor(pos.y/400))
-end
-function F.scoutFogScore(goal)
-local fog,known=0,0
-if not FogOfWar or type(FogOfWar.IsPointVisible)~="function"then return 0,0 end
-for i=0,8 do
-local point=goal
-if i>0 then
-local a=(i-1)*math.pi/4
-point=F.ground(Vector(goal.x+math.cos(a)*500,goal.y+math.sin(a)*500,goal.z))
-end
-local visible=F.call(FogOfWar.IsPointVisible,point)
-if type(visible)=="boolean"then
-known=known+1;if not visible then fog=fog+(i==0 and 3 or 1)end
-end
-end
-return fog,known
-end
-function F.scoutJunction(goal,now)
-if not GridNav or type(GridNav.IsTraversable)~="function"then return 0 end
-S.scoutJunctions=S.scoutJunctions or{}
-local key=tostring(math.floor(goal.x/192))..":"..tostring(math.floor(goal.y/192))
-local cached=S.scoutJunctions[key]
-if cached and now-cached.at<10 then return cached.branches end
-local open={};local known=true
-for i=1,16 do
-local a=(i-1)*math.pi/8;local clear=true
-for _,radius in ipairs({160,320,480})do
-local point=F.ground(Vector(goal.x+math.cos(a)*radius,goal.y+math.sin(a)*radius,goal.z))
-local traversable=F.call(GridNav.IsTraversable,point)
-if type(traversable)~="boolean"then known=false;clear=false;break end
-if not traversable then clear=false;break end
-end
-open[i]=clear
-end
-local branches=0
-if known then
-for i=1,16 do if open[i]and not open[(i+14)%16+1]then branches=branches+1 end end
-end
-S.scoutJunctions[key]={at=now,branches=branches}
-return branches
-end
-function F.scoutLaneDistance(point,w)
-local distance=math.huge
-for _,path in ipairs(S.paths)do
-local _,d=F.project(path,point);distance=math.min(distance,d)
-end
-return distance
-end
-function F.scoutOffLane(point,w)
-if F.scoutLaneDistance(point,w)<C.scoutLaneMargin then return false end
-for _,list in ipairs({w.allies,w.enemies})do
-for _,row in ipairs(list)do
-if F.alive(row.ent)and F.visible(row.ent)then
-local pos=F.call(Entity.GetAbsOrigin,row.ent)
-if pos and F.dist(point,pos)<500 then return false end
-end
-end
-end
-return true
-end
-function F.scoutRouteAcceptable(path,w)
-if not path or# path==0 then return false end
-local total,onLane,stretch,longest=0,0,0,0
-for i=2,# path do
-local a,b=path[i-1],path[i];local distance=F.dist(a,b)
-local steps=math.max(1,math.ceil(distance/120))
-for j=1,steps do
-local t=(j-0.5)/steps;local point=Vector(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z or 0)
-local length=distance/steps;total=total+length
-if F.scoutLaneDistance(point,w)<C.scoutLaneMargin then
-onLane=onLane+length;stretch=stretch+length;longest=math.max(longest,stretch)
-else stretch=0 end
-end
-end
-return longest<=1100 and(total<=1100 or onLane/math.max(1,total)<=0.60)
-end
-function F.scoutRouteCandidate(u,goal,w)
-return F.scoutRouteAcceptable({Entity.GetAbsOrigin(u.ent),goal},w)
-end
-function F.scoutElevation(goal)
-local z=F.siegeGroundHeight(goal);local lower=0;local low=z;local highPoint
-for _,radius in ipairs({320,640})do
-for i=0,7 do
-local a=i*math.pi/4
-local point=F.ground(Vector(goal.x+math.cos(a)*radius,goal.y+math.sin(a)*radius,z))
-local height=F.siegeGroundHeight(point)
-if z-height>=64 then lower=lower+1;low=math.min(low,height)end
-if height-z>=64 and(not highPoint or height>highPoint.z)then highPoint=Vector(point.x,point.y,height)end
-end
-end
-local elevated=lower>=3 and z-low>=64
-return elevated,z,math.max(0,z-low),highPoint
-end
-function F.scoutFallbackGoal(u,w,dx,dy)
-local hp=Entity.GetAbsOrigin(w.hero)
-for _,radius in ipairs({750,1100,1500})do
-for i=0,11 do
-local a=i*math.pi/6
-local goal=F.ground(Vector(hp.x+(dx*math.cos(a)-dy*math.sin(a))*radius,
-hp.y+(dy*math.cos(a)+dx*math.sin(a))*radius,hp.z))
-if F.scoutOffLane(goal,w)and F.scoutGoalSafe(u,goal,w)and F.scoutRouteCandidate(u,goal,w)then return goal end
-end
-end
-end
-function F.pickScoutGoal(u,w,now,dx,dy,index,count)
-local hp=Entity.GetAbsOrigin(w.hero);local pos=Entity.GetAbsOrigin(u.ent)
-local step=u.scoutStep or 0
-local sector=360/math.max(1,count)
-local offsets={0,-0.32,0.32,-0.16,0.16}
-local angle=count==1 and(90+step*60)or(90+(index-1)*sector+offsets[step%5+1]*sector)
-local radii={2100,2450,1700,2250,1900};local radius=radii[step%5+1]
-S.scoutVisits=S.scoutVisits or{}
-for key,row in pairs(S.scoutJunctions or{})do if now-row.at>30 then S.scoutJunctions[key]=nil end end
-for key,at in pairs(S.scoutVisits)do if now-at>120 then S.scoutVisits[key]=nil end end
-u.scoutRejected=u.scoutRejected or{}
-for key,untilAt in pairs(u.scoutRejected)do if untilAt<=now then u.scoutRejected[key]=nil end end
-local candidates={};local seen={}
-local function consider(goal)
-local hpDistance=F.dist(hp,goal)
-local fineKey=tostring(math.floor(goal.x/100))..":"..tostring(math.floor(goal.y/100))
-if seen[fineKey]or hpDistance>C.scoutRadius-30 or hpDistance<650 then return end
-seen[fineKey]=true
-local key=F.scoutCell(goal)
-if u.scoutRejected[key]or not F.scoutOffLane(goal,w)or not F.scoutGoalSafe(u,goal,w)then return end
-local visited=S.scoutVisits[key]
-local fog,known=F.scoutFogScore(goal)
-local branches=F.scoutJunction(goal,now)
-local junction=branches>=3 and branches<=6
-local elevated,height,drop=F.scoutElevation(goal)
-local highBonus=elevated and(700+math.min(256,drop))or 0
-local score=fog*1000+highBonus+(junction and 450 or 0)+hpDistance*0.15-F.dist(pos,goal)*0.025
--(visited and math.max(0,90-(now-visited))*10 or 0)
-for _,other in pairs(S.units)do
-if other~=u and other.role=="scout"and other.scoutGoal and F.dist(goal,other.scoutGoal)<650 then score=score-600 end
-end
-candidates[# candidates+1]={goal=goal,score=score,fog=fog,known=known,branches=branches,junction=junction,
-elevated=elevated,height=height,drop=drop,laneDistance=F.scoutLaneDistance(goal,w)}
-end
-for _,scale in ipairs({1,0.80,0.60})do
-for _,offset in ipairs(count==1 and{0,-45,45,-90,90,180}or{0,-18,18})do
-local r=math.min(C.scoutRadius-50,radius*scale)
-local a=(angle+offset)*math.pi/180
-local fx,fy=dx*math.cos(a)-dy*math.sin(a),dy*math.cos(a)+dx*math.sin(a)
-local goal=F.ground(Vector(hp.x+fx*r,hp.y+fy*r,hp.z))
-consider(goal)
-local _,_,_,higher=F.scoutElevation(goal)
-if higher then consider(higher)end
-end
-end
-table.sort(candidates,function(a,b)return a.score>b.score end)
-for _,row in ipairs(candidates)do
-if F.scoutRouteCandidate(u,row.goal,w)then return row.goal,row end
-end
-end
-function F.scoutThink(u,w,now,attackAnimation)
-local pos=Entity.GetAbsOrigin(u.ent);local goal=u.scoutGoal
-if attackAnimation and(not goal or not F.alive(w.hero)or F.dist(pos,goal)<=120)then
-if now-(u.scoutCancelAt or-10)>=0.15 then
-u.scoutCancelAt=now
-F.order(u,Enum.UnitOrder.DOTA_UNIT_ORDER_HOLD_POSITION,pos,nil,now,true)
-end
-u.status="Scout: hold vision, no attacks";return
-end
-if not goal or not F.alive(w.hero)then
-u.mode="scoutWait";F.holdFire(u,now,"Scout: wait for hero, no attacks");return
-end
-local attacking=attackAnimation or F.call(NPC.IsAttacking,u.ent)==true
-if u.scoutNoGoal then
-u.mode="scoutWait";F.holdFire(u,now,"Scout: waiting for reachable off-lane route");return
-end
-local nearGoal=F.dist(pos,goal)<=120
-local offLane=nearGoal and F.scoutOffLane(pos,w)
-local info=u.scoutGoalInfo
-local onHigh=not info or not info.elevated or F.siegeGroundHeight(pos)>=(info.height or 0)-32
-if nearGoal and not offLane then u.scoutReplan=true end
-if nearGoal and offLane and onHigh then
-if not u.scoutArrivedAt then
-u.scoutArrivedAt=now;S.scoutVisits=S.scoutVisits or{};S.scoutVisits[F.scoutCell(pos)]=now
-end
-u.mode="scoutWatch"
-F.holdFire(u,now,u.scoutGoalInfo and u.scoutGoalInfo.elevated and"Scout: watch from off-lane high ground"or
-(u.scoutGoalInfo and u.scoutGoalInfo.junction and"Scout: watch off-lane junction"or"Scout: watch newly revealed area"))
-return
-end
-if not u.scoutProgressPos or F.dist(pos,u.scoutProgressPos)>70 then u.scoutProgressPos=F.copy(pos);u.scoutProgressAt=now end
-if now-(u.scoutProgressAt or now)>4 then
-u.scoutRejected=u.scoutRejected or{};u.scoutRejected[F.scoutCell(goal)]=now+15
-u.scoutReplan=true;u.scoutProgressAt=now
-end
-local changed=u.mode~="scoutPatrol"
-local cancel=attacking and now-(u.scoutCancelAt or-10)>=0.15
-if cancel then u.scoutCancelAt=now end
-u.mode="scoutPatrol";u.status="Scout: off-lane fog / high ground, no attacks"
-local old=u.order
-if changed or cancel or not old or old.kind~=Enum.UnitOrder.DOTA_UNIT_ORDER_MOVE_TO_POSITION or F.dist(old.goal,goal)>110 then
-F.move(u,goal,now,changed or cancel)
-end
-end
-function F.recordHeroPressure(source,target,now,evidence)
-local record=target and S.units[target]
-if not record or record.role~="push"or not source then return end
-if F.call(NPC.IsHero,source)~=true and F.call(Entity.IsHero,source)~=true then return end
-local team=F.call(Entity.GetTeamNum,source)
-if not team or team==4 or team==Entity.GetTeamNum(target)then return end
-local pos=F.visible(source)and F.call(Entity.GetAbsOrigin,source)or nil
-record.heroPressure={source=source,pos=pos and F.copy(pos),untilAt=now+C.heroAttackRetreat,evidence=evidence}
-if now>=(record.heroPressureLogAt or-100)then
-record.heroPressureLogAt=now+0.5
-F.log("HERO_ATTACK_CONFIRMED",string.format("unit=%s source=%s evidence=%s",tostring(F.call(Entity.GetIndex,target)),tostring(F.call(Entity.GetIndex,source)),evidence))
-end
-end
-function F.projectile(data)
-if not ui.enable:Get()or S.released or not data or not data.isAttack or not data.source or not data.target then return end
-local now=F.now();F.recordTowerAggro(data.source,data.target,now)
-F.recordHeroPressure(data.source,data.target,now,"directed attack projectile")
-if F.call(NPC.IsLaneCreep,data.source)==true and F.visible(data.source)
-and F.nearManagedSpirit(Entity.GetAbsOrigin(data.source),1500)then
-S.creepIntent[data.source]={target=data.target,untilAt=now+1.8,evidence="projectile_confirmed"}
-end
-local own=S.units[data.source]
-if own and own.role=="push"then
-F.recordSiegeLock(own,data.target,now,"directed structure attack projectile")
-local point=F.attackPoint(own.ent)or 0.3
-own.pushNextAttackAt=now+math.max(0.05,(F.call(NPC.GetSecondsPerAttack,own.ent,false)or 1.35)-point)
-own.pushWindupUntil=nil
-end
-end
-function script.OnProjectile(data)pcall(F.projectile,data)end
-function script.OnProjectileLoc(data)pcall(F.projectile,data)end
-function script.OnEntityHurt(data)
-if not ui.enable:Get()or S.released or not data or not data.source or not data.target then return end
-F.recordTowerAggro(data.source,data.target,F.now())
-if(tonumber(data.damage)or 0)>0 then F.recordHeroPressure(data.source,data.target,F.now(),"sourced hero damage")end
-local own=S.units[data.source]
-if own and own.role=="push"and F.isSiegeBuilding(data.target)and(data.damage or 0)>0 then
-own.siegeHitTarget=data.target;own.siegeHitAt=F.now()
-F.recordSiegeLock(own,data.target,F.now(),"confirmed structure damage")
-end
-if F.call(NPC.IsLaneCreep,data.source)==true and F.visible(data.source)
-and F.nearManagedSpirit(Entity.GetAbsOrigin(data.source),1500)then
-S.creepIntent[data.source]={target=data.target,untilAt=F.now()+1.5,evidence="hurt_confirmed"}
-end
-end
-function F.isAttackAnimation(data)
-if not data then return false end
-local name=tostring(data.sequenceName or""):lower()
-if name~=""then return name:find("attack",1,true)~=nil end
-local ga=Enum.GameActivity;local activity=data.activity
-return ga and activity and((ga.ACT_DOTA_ATTACK and activity==ga.ACT_DOTA_ATTACK)
-or(ga.ACT_DOTA_ATTACK2 and activity==ga.ACT_DOTA_ATTACK2))or false
-end
-function script.OnUnitAnimation(data)
-if not ui.enable:Get()or S.released or not data or not data.unit or not F.isAttackAnimation(data)then return end
-F.creepAnimation(data)
-local own=S.units[data.unit];local now=F.now()
-if not own or not F.canAutomate(own,now)or Input.IsInputCaptured()then return end
-if own.role=="push"and own.order and own.order.kind==Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_TARGET then
-local target=own.order.target
-local reach=target and F.attackReach(own.ent,target)
-local targetPos=target and F.call(Entity.GetAbsOrigin,target)
-if targetPos and reach and F.dist(Entity.GetAbsOrigin(own.ent),targetPos)<=reach+10
-and F.siegeLevel(Entity.GetAbsOrigin(own.ent),{pos=targetPos})then
-F.recordSiegeLock(own,target,now,"structure order plus in-range attack animation")
-end
-end
-if own.role=="scout"then
-if S.world then F.scoutThink(own,S.world,now,true)end
-elseif own.role=="push"and now>=(own.pushNextAttackAt or 0)-0.08 then
-local point=math.max(0.03,tonumber(data.castpoint)or F.attackPoint(own.ent)or 0.3)
-own.pushWindupUntil=now+point
-own.pushNextAttackAt=now+math.max(point,F.call(NPC.GetSecondsPerAttack,own.ent,false)or 1.35)
-end
-end
-function script.OnPrepareUnitOrders(data)
-local ok,err=pcall(F.manual,data)
-if not ok then F.log("ORDER_CALLBACK_ERROR",tostring(err))end
-return true
-end
-function script.OnUpdate()
-local ok,err=pcall(F.update)
-if not ok then
-S.sending=false;F.reset("runtime error: "..tostring(err));ui.enable:Set(false)
-S.message="Runtime error: "..tostring(err);F.log("ERROR",S.message)
-end
-end
-function script.OnDraw()
-if not ui.enable:Get()then return end
-pcall(function()
-if not F.font then F.font=Render.LoadFont("Inter",0,400)end
-if ui.status:Get()then
-for e,u in pairs(S.units)do
-if F.alive(e)then
-local pos=Entity.GetAbsOrigin(e);local offset=F.call(NPC.GetHealthBarOffset,e)or 150
-local screen,visible=Render.WorldToScreen(Vector(pos.x,pos.y,pos.z+offset+35))
-if screen and visible then
-local text=(u.role=="push"and"PUSH"or"SCOUT")
-local size=F.call(Render.TextSize,F.font,13,text);local x=screen.x-(size and size.x/2 or# text*3.2)
-Render.Text(F.font,13,text,Vec2(x+1,screen.y+1),Color(0,0,0,220))
-Render.Text(F.font,13,text,Vec2(x,screen.y),u.role=="push"and Color(255,195,100,245)or Color(111,214,111,245))
-end
-end
-end
-end
-if ui.debug:Get()then
-Render.Text(F.font,10,"Unit Controller v2.1.0 | "..S.message,Vec2(25,210),Color(111,214,111,240))
-local y=224
-for _,u in pairs(S.units)do Render.Text(F.font,10,tostring(u.role).." | "..u.status,Vec2(25,y),Color(235,235,235,230));y=y+12 end
-end
-end)
-end
-function F.hero()
-local h=Heroes.GetLocal()
-if h and F.call(Entity.IsNPC,h)==true then return h end
-end
-function F.owned(e,h,pid)
-if not e or e==h or not h or not F.alive(e)or F.call(Entity.IsNPC,e)~=true then return false end
-if F.call(Entity.IsDormant,e)==true or Entity.GetTeamNum(e)~=Entity.GetTeamNum(h)then return false end
-local name=F.name(e):lower()
-if F.call(NPC.IsCourier,e)==true or F.call(NPC.IsWard,e)==true or F.call(NPC.IsStructure,e)==true
-or F.call(NPC.IsWaitingToSpawn,e)==true then return false end
-if F.call(NPC.IsMeepoClone,e)==true or F.call(NPC.HasModifier,e,"modifier_arc_warden_tempest_double")==true then return false end
-for _,part in ipairs({"courier","observer_ward","sentry_ward","serpent_ward","healing_ward","plague_ward","death_ward","nether_ward","tombstone","techies_land_mine","techies_stasis_trap","techies_remote_mine"})do
-if name:find(part,1,true)then return false end
-end
-local illusion=F.call(NPC.IsIllusion,e)==true
-if(F.call(NPC.IsHero,e)==true or F.call(Entity.IsHero,e)==true)and not illusion then return false end
-local controllable=F.call(Entity.IsControllableByPlayer,e,pid)
-if controllable==nil then controllable=F.call(NPC.IsControllableByPlayer,e,pid)end
-if controllable~=true then return false end
-local player=Players.GetLocal();local owner=e;local seen={}
-for _=1,8 do
-if not owner or seen[owner]then break end;seen[owner]=true
-owner=F.call(NPC.GetOwnerNPC,owner)or F.call(Entity.GetOwner,owner)
-if owner==h or(player and owner==player)then return true end
-end
-local root=F.call(Entity.RecursiveGetOwner,e)
-return root==h or(player~=nil and root==player)
-end
-function F.newRecord(e,role,now)
-if role~="push"and role~="scout"then return end
-local h=Heroes.GetLocal();local team=Entity.GetTeamNum(h)
-if# S.paths==0 then F.paths()end
-local u={ent=e,role=role,lane=F.nearestLane(Entity.GetAbsOrigin(e)),dir=team==2 and 1 or-1,
-status=role=="push"and"Pushing lane"or"Scouting"}
-if F.name(e)=="npc_dota_invoker_forged_spirit"then
-local q=F.call(NPC.GetAbility,h,"invoker_quas");u.summonQuas=q and F.call(Ability.GetLevel,q)
-end
-if role=="scout"then u.scoutReplan=true;u.scoutStep=0 end
-S.units[e]=u;return u
-end
-function F.resolveEntity(v)
-if type(v)=="number"then return F.call(Entity.Get,v)end
-return v
-end
-function F.selected()
-local p=Players.GetLocal();local selected=p and F.call(Player.GetSelectedUnits,p)
-return type(selected)=="table"and selected or{}
-end
-function F.deselectAssigned(player,snapshot,assigned)
-local retained={};local seen={}
-for _,v in ipairs(snapshot)do
-local e=F.resolveEntity(v)
-if not assigned[e]and not seen[e]then
-if not e or F.call(Entity.IsNPC,e)~=true then
-F.log("SELECTION_WARNING","Cannot resolve retained selection; selection unchanged")
-return false
-end
-seen[e]=true;retained[# retained+1]=e
-end
-end
-if type(Player.ClearSelectedUnits)~="function"or(# retained>0 and type(Player.AddSelectedUnit)~="function")then
-F.log("SELECTION_WARNING","Required selection API unavailable; task assigned but selection unchanged")
-return false
-end
-local ok,result=pcall(Player.ClearSelectedUnits,player)
-if not ok or result==false then F.log("SELECTION_WARNING","Clear selection failed: "..tostring(result));return false end
-local complete=true
-for _,e in ipairs(retained)do
-local added,value=pcall(Player.AddSelectedUnit,player,e)
-if not added or value==false then complete=false;F.log("SELECTION_WARNING","Restore selection failed: "..tostring(value))end
-end
-return complete
-end
-function F.assignSelected(role,now)
-if role~="push"and role~="scout"then return end
-if F.call(Input.IsInputCaptured)==true then return end
-local h=F.hero();local p=Players.GetLocal();local pid=p and F.call(Player.GetPlayerID,p)
-if not h or not p then return end
-local count=0;local seen={};local snapshot={}
-for _,v in ipairs(F.selected())do snapshot[# snapshot+1]=v end
-for _,v in ipairs(snapshot)do
-local e=F.resolveEntity(v)
-if not seen[e]and F.owned(e,h,pid)then
-seen[e]=true;F.newRecord(e,role,now);count=count+1
-F.log("ASSIGN",tostring(F.call(Entity.GetIndex,e)).." "..role)
-end
-end
-if count>0 then F.deselectAssigned(p,snapshot,seen)end
-S.message=count>0 and string.format("%d selected units: %s",count,role:upper())or"No eligible owned units selected"
-end
-function F.release(e,reason)
-local record=S.units[e];if not record then return false end
-S.units[e]=nil
-if next(S.units)==nil then F.reset()end
-S.message="Unit control released"
-F.log("RELEASE",string.format("unit=%s role=%s reason=%s",tostring(F.call(Entity.GetIndex,e)),tostring(record.role),tostring(reason or"collect")))
-return true
-end
-local ALACRITY_ENEMY_RADIUS=1200
-function F.enemyHeroNearby(hero,radius)
-local heroPos=F.call(Entity.GetAbsOrigin,hero)
-if not heroPos then return false end
-local heroes=F.call(Heroes.GetAll)or{}
-for _,e in pairs(heroes)do
-if e and e~=hero and F.alive(e)and F.call(Entity.IsSameTeam,e,hero)~=true then
-local pos=F.call(Entity.GetAbsOrigin,e)
-if pos and F.dist(heroPos,pos)<=radius then return true end
-end
-end
-return false
-end
-function F.manual(data)
-if not ui.enable:Get()or not data then return end
-if data.identifier and data.identifier~=""then return end
-local player=Players.GetLocal()
-if data.player and player and data.player~=player then return end
-local U=Enum.UnitOrder
-local acts={U.DOTA_UNIT_ORDER_MOVE_TO_POSITION,U.DOTA_UNIT_ORDER_MOVE_TO_TARGET,U.DOTA_UNIT_ORDER_ATTACK_MOVE,
-U.DOTA_UNIT_ORDER_ATTACK_TARGET,U.DOTA_UNIT_ORDER_STOP,U.DOTA_UNIT_ORDER_HOLD_POSITION,
-U.DOTA_UNIT_ORDER_CAST_POSITION,U.DOTA_UNIT_ORDER_CAST_TARGET,U.DOTA_UNIT_ORDER_CAST_TARGET_TREE,
-U.DOTA_UNIT_ORDER_CAST_NO_TARGET,U.DOTA_UNIT_ORDER_CAST_TOGGLE,U.DOTA_UNIT_ORDER_CAST_TOGGLE_AUTO}
-local actionable=false;for _,k in pairs(acts)do if k~=nil and data.order==k then actionable=true;break end end
-if not actionable then return end
-local I=Enum.PlayerOrderIssuer
-if I.DOTA_ORDER_ISSUER_HERO_ONLY~=nil and data.orderIssuer==I.DOTA_ORDER_ISSUER_HERO_ONLY then return end
-local h=F.hero();local pid=player and F.call(Player.GetPlayerID,player);local seen={}
-local list={};local npc=F.resolveEntity(data.npc)
-if npc and F.call(Entity.IsNPC,npc)==true then list[1]=npc
-elseif type(data.npc)=="table"then list=data.npc
-elseif data.npc==nil and data.orderIssuer~=I.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY then list=F.selected()end
-for _,v in pairs(list)do
-local e=F.resolveEntity(v)
-if not seen[e]and S.units[e]and F.owned(e,h,pid)then
-seen[e]=true
-F.release(e,"manual takeover")
-end
-end
-end
-local ALACRITY_ORB_INTERVAL=0.12
-local ALACRITY_RESPONSE_WAIT=0.8
-local ALACRITY_TIMEOUT=5
-local function alacrityTargetable(unit,selfCast)
-local state=Enum and Enum.ModifierState
-if not state then return true end
-if F.call(NPC.HasState,unit,state.MODIFIER_STATE_INVULNERABLE)==true then return false end
-if F.call(NPC.HasState,unit,state.MODIFIER_STATE_OUT_OF_GAME)==true then return false end
-if F.call(NPC.HasState,unit,state.MODIFIER_STATE_UNTARGETABLE)==true then return false end
-local key=selfCast and state.MODIFIER_STATE_UNTARGETABLE_SELF or state.MODIFIER_STATE_UNTARGETABLE_ALLIED
-if key~=nil and F.call(NPC.HasState,unit,key)==true then return false end
-return true
-end
-function F.alacrityCastRange(hero,ability)
-local base=ability and F.call(Ability.GetCastRange,ability)or 0
-if base<=0 then base=700 end
-return base+(F.call(NPC.GetCastRangeBonus,hero)or 0)
-end
-function F.findAlacrityTarget(hero,ability)
-local range=F.alacrityCastRange(hero,ability)
-local heroPos=F.call(Entity.GetAbsOrigin,hero)
-if not heroPos then return nil end
-local best,bestDist
-for e,u in pairs(S.units)do
-if u.role=="push"and F.alive(e)and F.call(NPC.HasModifier,e,"modifier_invoker_alacrity")~=true then
-local pos=F.call(Entity.GetAbsOrigin,e)
-local d=pos and F.dist(heroPos,pos)
-if d and d<=range and alacrityTargetable(e,false)then
-if not bestDist or d<bestDist then best,bestDist=e,d end
-end
-end
-end
-return best
-end
-function F.getPreparedAlacrity(hero)
-for index=3,4 do
-local ability=F.call(NPC.GetAbilityByIndex,hero,index)
-if ability and F.call(Ability.GetName,ability)=="invoker_alacrity"and F.call(Ability.IsHidden,ability)~=true then return ability end
-end
-return nil
-end
-function F.canCastAlacrity(hero,ability)
-if not ability then return false end
-if F.call(Ability.IsCastable,ability,F.call(NPC.GetMana,hero))~=true then return false end
-local ready=F.call(Ability.CanBeExecuted,ability)
-if ready~=nil and Enum and Enum.AbilityCastResult and Enum.AbilityCastResult.READY~=nil and ready~=Enum.AbilityCastResult.READY then return false end
-return true
-end
-function F.alacrityRecipeMatches(hero)
-local wex,exort,wexStacks=0,0,0
-local mods=F.call(NPC.GetModifiers,hero)or{}
-for _,modifier in pairs(mods)do
-local name=F.call(Modifier.GetName,modifier)
-if name=="modifier_invoker_wex_instance"then wex=wex+1;wexStacks=F.call(Modifier.GetStackCount,modifier)or wexStacks
-elseif name=="modifier_invoker_exort_instance"then exort=exort+1
-elseif name=="modifier_invoker_quas_instance"then return false end
-end
-if wex+exort>0 then return exort==1 and(wex==2 or(wex==1 and wexStacks==2))end
-return nil
-end
-function F.getAlacrityRecipe(hero)
-local wex=F.call(NPC.GetAbility,hero,"invoker_wex")
-local exort=F.call(NPC.GetAbility,hero,"invoker_exort")
-if wex and exort and(F.call(Ability.GetLevel,wex)or 0)>0 and(F.call(Ability.GetLevel,exort)or 0)>0 then
-return{wex,wex,exort}
-end
-return nil
-end
-function F.clearAlacrity()
-S.alacrity=nil
-end
-function F.invokeAlacrity(hero,invoke,now)
-local request=S.alacrity
-local player=Players.GetLocal()
-if not request or request.hero~=hero or not player then return false,"request or player unavailable"end
-if not request.invokePlan then
-if not F.canCastAlacrity(hero,invoke)then return false,"Invoke unavailable"end
-local recipe=F.getAlacrityRecipe(hero)
-if not recipe then return false,"Wex or Exort unavailable"end
-for _,orb in ipairs(recipe)do if not F.canCastAlacrity(hero,orb)then return false,"orb unavailable"end end
-request.invokePlan={recipe[1],recipe[2],recipe[3],invoke}
-request.invokeIndex=1;request.orbNextAt=now
-end
-if now<request.orbNextAt then return true end
-if request.orbLastAt and now-request.orbLastAt>1 then return false,"orb sequence interrupted"end
-local ab=request.invokePlan[request.invokeIndex]
-if not ab or not F.canCastAlacrity(hero,ab)then return false,"orb or Invoke no longer castable"end
-local origin=F.call(Entity.GetAbsOrigin,hero)
-local order=Enum and Enum.UnitOrder and Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_NO_TARGET
-local issuer=Enum and Enum.PlayerOrderIssuer and Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY
-if not origin or not order or not issuer or not Player or type(Player.PrepareUnitOrders)~="function"then return false,"order API unavailable"end
-local ok,result=pcall(Player.PrepareUnitOrders,player,order,nil,origin,ab,issuer,hero,false,false,false,false,C.tag,false)
-if not ok or result==false then return false,"orb or Invoke order failed"end
-request.orbLastAt=now;request.orbNextAt=now+ALACRITY_ORB_INTERVAL
-request.invokeIndex=request.invokeIndex+1
-if request.invokeIndex># request.invokePlan then
-request.invokePlan=nil;request.orbLastAt=nil;request.awaitInvokeUntil=now+2
-F.log("ALACRITY","Invoke order sent; waiting for Alacrity")
-end
-return true
-end
-function F.castAlacrityOn(hero,ability,target,now)
-local player=Players.GetLocal()
-local order=Enum and Enum.UnitOrder and Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_TARGET
-local issuer=Enum and Enum.PlayerOrderIssuer and Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY
-local origin=F.call(Entity.GetAbsOrigin,hero)
-if not player or not order or not issuer or not origin or not Player or type(Player.PrepareUnitOrders)~="function"then return false end
-local ok,result=pcall(Player.PrepareUnitOrders,player,order,target,origin,ability,issuer,hero,false,false,false,false,C.tag,false)
-if not ok or result==false then F.log("ALACRITY","cast order failed");return false end
-F.log("ALACRITY","cast order target="..tostring(F.call(Entity.GetIndex,target)))
-return true
-end
-function F.alacrityTick(hero,now)
-if not ui.enable:Get()or not ui.alacrity:Get()or NX.heroBusy()then F.clearAlacrity();return end
-if not hero or not F.alive(hero)then F.clearAlacrity();return end
-if F.call(NPC.GetUnitName,hero)~="npc_dota_hero_invoker"then F.clearAlacrity();return end
-if F.call(NPC.IsStunned,hero)==true or F.call(NPC.IsSilenced,hero)==true or F.call(NPC.IsChannellingAbility,hero)==true then F.clearAlacrity();return end
-if F.enemyHeroNearby(hero,ALACRITY_ENEMY_RADIUS)then F.clearAlacrity();return end
-local request=S.alacrity
-if request and request.hero~=hero then F.clearAlacrity();request=nil end
-if not request then
-if now<(S.alacrityRetryAfter or 0)then return end
-local target=F.findAlacrityTarget(hero,F.getPreparedAlacrity(hero))
-if not target then return end
-request={hero=hero,target=target,nextAt=now,deadline=now+ALACRITY_TIMEOUT}
-S.alacrity=request
-F.log("ALACRITY","start target="..tostring(F.call(Entity.GetIndex,target)))
-end
-if now>=request.deadline then F.log("ALACRITY","timeout");F.clearAlacrity();return end
-local target=request.target
-if not target or not F.alive(target)or F.call(NPC.HasModifier,target,"modifier_invoker_alacrity")==true then F.clearAlacrity();return end
-local prepared=F.getPreparedAlacrity(hero)
-if not prepared then
-local named=F.call(NPC.GetAbility,hero,"invoker_alacrity")
-if named and F.call(Ability.IsHidden,named)==false then prepared=named end
-end
-if prepared then
-request.invokePlan=nil;request.orbLastAt=nil;request.awaitInvokeUntil=nil
-if not F.canCastAlacrity(hero,prepared)then return end
-local fresh=F.findAlacrityTarget(hero,prepared)
-if fresh then
-request.target=fresh;target=fresh
-if now>=(request.nextAt or 0)then
-F.castAlacrityOn(hero,prepared,target,now)
-request.nextAt=now+ALACRITY_RESPONSE_WAIT
-end
-else request.nextAt=now+0.5 end
-return
-end
-local hidden=F.call(NPC.GetAbility,hero,"invoker_alacrity")
-local hiddenCd=hidden and F.call(Ability.GetCooldown,hidden)
-if type(hiddenCd)=="number"and hiddenCd==hiddenCd and hiddenCd>0 then
-request.invokePlan=nil;request.orbLastAt=nil;request.awaitInvokeUntil=nil;return
-end
-if request.awaitInvokeUntil then
-if now<=request.awaitInvokeUntil then return end
-F.log("ALACRITY","Invoke not confirmed; retry deferred")
-S.alacrityRetryAfter=now+3;F.clearAlacrity();return
-end
-if not F.findAlacrityTarget(hero,nil)then F.clearAlacrity();return end
-local invoke=F.call(NPC.GetAbility,hero,"invoker_invoke")
-if not invoke or(F.call(Ability.GetLevel,invoke)or 0)<1 then return end
-local cd=F.call(Ability.GetCooldown,invoke)
-if type(cd)=="number"and cd>0 then request.invokePlan=nil;request.orbLastAt=nil;return end
-if now<(request.nextAt or 0)then return end
-local ok,why=F.invokeAlacrity(hero,invoke,now)
-if not ok then
-F.log("ALACRITY",tostring(why).."; retry deferred")
-S.alacrityRetryAfter=now+3;F.clearAlacrity()
-end
-end
-function F.hasManagedNear(hero,radius)
-if next(S.units)==nil then return false end
-local heroPos=F.call(Entity.GetAbsOrigin,hero)
-if not heroPos then return false end
-for e in pairs(S.units)do
-if F.alive(e)then
-local pos=F.call(Entity.GetAbsOrigin,e)
-if pos and F.dist(heroPos,pos)<=radius then return true end
-end
-end
-return false
-end
-function F.ownedNearby(hero,pid,radius)
-local out={}
-local heroPos=F.call(Entity.GetAbsOrigin,hero)
-if not heroPos then return out end
-local list=F.call(NPCs.GetAll)or{}
-local seen={}
-for _,e in pairs(list)do
-if e and not seen[e]and F.owned(e,hero,pid)then
-seen[e]=true
-local pos=F.call(Entity.GetAbsOrigin,e)
-if pos and F.dist(heroPos,pos)<=radius then out[# out+1]=e end
-end
-end
-return out
-end
-function F.collectAndClear(hero,player,pid,now)
-if now-(S.lastCollectAt or-10)<0.3 then return false end
-local radius=ui.collectRadius:Get()
-if not F.hasManagedNear(hero,radius)then
-S.message="Collect: no managed unit within radius"
-return false
-end
-local list=F.ownedNearby(hero,pid,radius)
-if hero and F.alive(hero)then list[# list+1]=hero end
-if# list==0 then
-S.message="Collect: no owned units within radius"
-return false
-end
-S.lastCollectAt=now
-F.clearAlacrity()
-local selected=0
-if type(Player.ClearSelectedUnits)=="function"then
-local ok,result=pcall(Player.ClearSelectedUnits,player)
-if ok and result~=false then
-for _,e in ipairs(list)do
-if type(Player.AddSelectedUnit)=="function"then
-local added,value=pcall(Player.AddSelectedUnit,player,e)
-if added and value~=false then selected=selected+1 end
-end
-end
-else
-F.log("COLLECT_WARNING","Clear selection failed: "..tostring(result))
-end
-else
-F.log("COLLECT_WARNING","Selection API unavailable; state still cleared")
-end
-local cleared=0
-for _ in pairs(S.units)do cleared=cleared+1 end
-S.units={}
-S.creepIntent={}
-S.healthHistory={}
-S.world=nil
-S.nextScan=0
-S.nextThink=0
-S.scoutMotion=nil
-S.scoutVisits={}
-S.scoutJunctions={}
-S.message=string.format("Collected %d nearby units; cleared %d Push/Scout states",selected,cleared)
-F.log("COLLECT",string.format("selected=%d cleared=%d radius=%d",selected,cleared,radius))
-return true
-end
-function F.canAutomate(u,now)
-return u~=nil and S.units[u.ent]==u and(u.role=="push"or u.role=="scout")and F.alive(u.ent)
-and F.call(NPC.IsChannellingAbility,u.ent)~=true
-and F.call(NPC.HasModifier,u.ent,"modifier_teleporting")~=true
-end
-function F.scoutFormation(w,now)
-local group={}
-for e,u in pairs(S.units)do if u.role=="scout"and F.alive(e)then group[# group+1]=u end end
-table.sort(group,function(a,b)return(F.call(Entity.GetIndex,a.ent)or 0)<(F.call(Entity.GetIndex,b.ent)or 0)end)
-if not F.alive(w.hero)then for _,u in ipairs(group)do u.scoutGoal=nil end;return end
-local hp=Entity.GetAbsOrigin(w.hero);local dx,dy=F.scoutHeading(w.hero,now)
-for i,u in ipairs(group)do
-if F.canAutomate(u,now)then
-local count=# group
-local replan=u.scoutReplan or not u.scoutGoal or not u.scoutAnchor
-or F.dist(hp,u.scoutAnchor)>450 or u.scoutCount~=count
-or(u.scoutArrivedAt and now-u.scoutArrivedAt>=(u.scoutWatchSeconds or 3))
-or now>=(u.scoutExpires or 0)
-if not replan and now>=(u.scoutSafetyAt or 0)then
-u.scoutSafetyAt=now+0.5
-replan=not F.scoutGoalSafe(u,u.scoutGoal,w)or F.dist(u.scoutGoal,hp)>C.scoutRadius
-or(not u.scoutNoGoal and not F.scoutOffLane(u.scoutGoal,w))
-end
-if replan then
-local goal,info=F.pickScoutGoal(u,w,now,dx,dy,i,count)
-u.scoutGoalInfo=info;u.scoutWatchSeconds=info and info.elevated and(info.junction and 7 or 5)or(info and info.junction and 6 or 3)
-u.scoutStep=(u.scoutStep or 0)+1;u.scoutCount=count;u.scoutAnchor=F.copy(hp)
-u.scoutArrivedAt=nil;u.scoutReplan=nil;u.scoutExpires=now+(goal and 20 or 2);u.scoutSafetyAt=now+0.5
-if not goal then goal=F.scoutFallbackGoal(u,w,dx,dy)end
-u.scoutNoGoal=goal==nil;u.scoutGoal=goal or F.copy(Entity.GetAbsOrigin(u.ent))
-u.scoutProgressPos=F.copy(Entity.GetAbsOrigin(u.ent));u.scoutProgressAt=now
-F.log("SCOUT_WAYPOINT",tostring(F.call(Entity.GetIndex,u.ent)).." radius="..F.dist(hp,u.scoutGoal))
-end
-end
-end
-end
-function F.scoutUpdate(u,w,now)
-if not F.canAutomate(u,now)then return end
-if u.role~="scout"then return end
-local hp=F.alive(w.hero)and Entity.GetAbsOrigin(w.hero)
-local pos=Entity.GetAbsOrigin(u.ent)
-if hp and F.dist(pos,hp)>C.scoutRadius+100 then
-u.scoutReplan=true
-local dx,dy=pos.x-hp.x,pos.y-hp.y;local d=math.max(1,math.sqrt(dx*dx+dy*dy))
-local goal=F.ground(Vector(hp.x+dx/d*1800,hp.y+dy/d*1800,hp.z))
-if F.scoutGoalSafe(u,goal,w)then u.status="Scout: return inside hero2500";F.move(u,goal,now,false)end
-return
-end
-F.scoutThink(u,w,now)
-end
-function F.reset(reason)
-if reason then
-for e,record in pairs(S.units)do
-F.log("RESET",string.format("unit=%s role=%s reason=%s",tostring(F.call(Entity.GetIndex,e)),tostring(record.role),reason))
-end
-end
-S.units={};S.creepIntent={};S.healthHistory={};S.scoutMotion=nil;S.scoutVisits={};S.scoutJunctions={}
-S.world=nil;S.paths={};S.towers={};S.buildings={};S.livePaths=nil;S.fallback=nil
-S.nextScan=0;S.nextThink=0;S.released=false;S.hero=nil;S.alacrity=nil;S.alacrityRetryAfter=nil;S.message="Ready: select units, assign Push or Scout"
-end
-function F.update()
-if not Engine.IsInGame()then F.reset("left match");return end
-if not ui.enable:Get()then
-if next(S.units)then F.reset("module disabled")end
-return
-end
-local h=F.hero();local player=Players.GetLocal();if not h or not player then return end
-if S.hero and S.hero~=h then F.reset("local hero changed")end;S.hero=h
-local now=F.now();local pid=F.call(Player.GetPlayerID,player)
-for e in pairs(S.units)do
-if not F.owned(e,h,pid)then
-local reason=string.format("eligibility lost alive=%s dormant=%s control=%s",tostring(F.call(Entity.IsAlive,e)),tostring(F.call(Entity.IsDormant,e)),tostring(F.call(Entity.IsControllableByPlayer,e,pid)))
-F.release(e,reason)
-end
-end
-if F.call(Input.IsInputCaptured)==true then return end
-local collect=F.call(ui.collect.IsPressed,ui.collect)==true
-if collect and F.collectAndClear(h,player,pid,now)then return end
-local push=F.call(ui.push.IsPressed,ui.push)==true
-local scout=F.call(ui.scout.IsPressed,ui.scout)==true
-if push~=scout then F.assignSelected(push and"push"or"scout",now)end
-if next(S.units)==nil then S.world=nil;return end
-if# S.paths==0 then F.paths()end
-if now>=S.nextScan or not S.world then S.nextScan=now+C.scan;F.scan(now)end
-if not S.world then return end
-F.observeLaneHealth(S.world,now)
-if now<S.nextThink then return end;S.nextThink=now+C.think
-F.scoutFormation(S.world,now)
-F.alacrityTick(h,now)
-for _,u in pairs(S.units)do
-if F.canAutomate(u,now)then
-if u.role=="push"then F.think(u,S.world,now)
-elseif u.role=="scout"then F.scoutUpdate(u,S.world,now)end
-end
-end
-end
-function script.OnEntityDestroy(e)
-S.units[e]=nil
-if next(S.units)==nil then F.reset("entity destroyed")end
-if S.alacrity and S.alacrity.target==e then F.clearAlacrity()end
-end
-ui.enable:SetCallback(function()if not ui.enable:Get()then F.reset("module disabled")end end)
-script.__unitController={F=F,S=S,C=C,ui=ui}
-script.__nexusStatus=function()return S.message end
-script.__nexusLogSnapshot=function()F.exportLog();return S.logSnapshot end
-return script
-end)
-NX.add("cursor","Cursor Cast","Self-cast toward your mouse.","v1.0-suite",function(Menu,Input)
-local cursorCaster={}
-local group=Menu.Create("Items","Item List","Cursor Cast"):Create("Main")
-local ui={}
-ui.enabled=group:Switch("Enable",true)
-ui.force=group:Switch("Force Staff and Upgrades",true)
-ui.force:ToolTip("Face the cursor before self-casting Force Staff, Hurricane Pike or Caduceus. Casts on other units are unchanged.")
-ui.cookie=group:Switch("Snapfire: Firesnap Cookie",true)
-ui.cookie:ToolTip("Face the cursor before self-casting Firesnap Cookie. Casts on other units are unchanged.")
-local targetAbilities={item_force_staff="force",item_hurricane_pike="force",item_caduceus="force",snapfire_firesnap_cookie="cookie"}
-local pending,sending=nil,false
-local function clear()pending=nil end
-local function valid(ent)
-return ent~=nil and type(ent)~="number"and not Entity.IsDormant(ent)
-end
-local function time()return GlobalVars.GetCurTime()end
-local function channeling(me)
-return NPC.IsChannellingAbility(me)or NPC.HasModifier(me,"modifier_teleporting")
-end
-local function enabled(ability)
-local family=targetAbilities[Ability.GetName(ability)]
-return ui.enabled:Get()and((family=="force"and ui.force:Get())or(family=="cookie"and ui.cookie:Get()))
-end
-local function order(player,me,kind,target,pos,ability,queue)
-sending=true
-local ok,result=pcall(Player.PrepareUnitOrders,player,kind,target,pos,ability,Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_HERO_ONLY,me,queue)
-sending=false
-if not ok or result==false then error("Cursor Cast order submission failed: "..tostring(result))end
-end
-local function begin(orders)
-if sending then return true end
-if not ui.enabled:Get()then clear();return true end
-if not orders then return true end
-if pending and(not orders.identifier or orders.identifier=="")and
-(not orders.npc or orders.npc==pending.hero or orders.npc==Entity.GetIndex(pending.hero))and
-(orders.order==Enum.UnitOrder.DOTA_UNIT_ORDER_STOP or orders.order==Enum.UnitOrder.DOTA_UNIT_ORDER_MOVE_TO_POSITION or orders.order==Enum.UnitOrder.DOTA_UNIT_ORDER_MOVE_TO_DIRECTION)then
-clear();return true
-end
-if orders.order~=Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_TARGET then return true end
-if not valid(orders.ability)or not enabled(orders.ability)then return true end
-local me=Heroes.GetLocal()
-if not valid(me)or not Entity.IsAlive(me)then return true end
-if orders.npc and orders.npc~=me and orders.npc~=Entity.GetIndex(me)then return true end
-local target=orders.target
-local selfTarget=(target==me)or(type(target)=="number"and target==Entity.GetIndex(me))
-if not selfTarget then return true end
-if not Ability.IsCastable(orders.ability,NPC.GetMana(me))then return true end
-if channeling(me)then clear();return false end
-local player=Players.GetLocal();local cursor=Input.GetWorldCursorPos()
-if not player or not cursor then clear();return true end
-pending={hero=me,ability=orders.ability,pos=Vector(cursor.x,cursor.y,cursor.z),deadline=time()+0.5}
-if not NPC.IsStunned(me)then
-order(player,me,Enum.UnitOrder.DOTA_UNIT_ORDER_STOP,nil,Vector(0,0,0),nil,false)
-order(player,me,Enum.UnitOrder.DOTA_UNIT_ORDER_MOVE_TO_DIRECTION,nil,pending.pos,nil,false)
-end
-return false
-end
-function cursorCaster.OnPrepareUnitOrders(orders)
-local ok,result=pcall(begin,orders)
-if not ok then clear();sending=false;return true end
-return result
-end
-local function update()
-if not pending then return end
-local p=pending
-if not ui.enabled:Get()or not valid(p.ability)or not enabled(p.ability)then clear();return end
-local me=Heroes.GetLocal()
-if me~=p.hero or not valid(me)or not Entity.IsAlive(me)then clear();return end
-if channeling(me)then clear();return end
-if NPC.IsStunned(me)then p.deadline=time()+0.5;return end
-if time()>p.deadline or not Ability.IsCastable(p.ability,NPC.GetMana(me))then clear();return end
-local player=Players.GetLocal();local origin=Entity.GetAbsOrigin(me);local rotation=Entity.GetRotation(me)
-local mouse=Input.GetWorldCursorPos()
-if not player or not origin or not rotation or not mouse then return end
-local dx,dy=mouse.x-p.pos.x,mouse.y-p.pos.y
-if dx*dx+dy*dy>900 then
-p.pos=Vector(mouse.x,mouse.y,mouse.z)
-order(player,me,Enum.UnitOrder.DOTA_UNIT_ORDER_MOVE_TO_DIRECTION,nil,p.pos,nil,false)
-end
-local f=rotation:GetForward();if not f then return end
-local fx,fy=f.x,f.y;local tx,ty=p.pos.x-origin.x,p.pos.y-origin.y
-local fl=math.sqrt(fx*fx+fy*fy);local tl=math.sqrt(tx*tx+ty*ty)
-if fl<0.0001 then return end
-local dot=tl<1 and 1 or(fx*tx+fy*ty)/(fl*tl)
-if dot>0.96 then
-local ability=p.ability
-clear()
-order(player,me,Enum.UnitOrder.DOTA_UNIT_ORDER_STOP,nil,Vector(0,0,0),nil,false)
-order(player,me,Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_TARGET,me,Vector(0,0,0),ability,true)
-end
-end
-function cursorCaster.OnUpdate()
-local ok,err=pcall(update)
-if not ok then clear();sending=false;if Log and Log.Write then pcall(Log.Write,"[Cursor Cast] "..tostring(err))end end
-end
-function cursorCaster.OnGameEnd()clear();sending=false end
-ui.enabled:SetCallback(function()if not ui.enabled:Get()then clear()end end)
-ui.force:SetCallback(function()if pending and not enabled(pending.ability)then clear()end end)
-ui.cookie:SetCallback(function()if pending and not enabled(pending.ability)then clear()end end)
-return cursorCaster
-end)
-NX.sidebar={selected=read("sidebar_selected","heroes"),enabled={},drawn=false,armed=false,wasOpen=false,firstOpen=false,eatMouse=false,mode="navigation",imageHandles={},imageSources={},frameCalls=0,paintCalls=0}
-NX.categoryDefs={
-{id="heroes",label="Heroes",entry="icewall",section="Hero List",fallback="H"},
-{id="equipment",label="Items",entry="armlet",section="Item List",fallback="I"},
-{id="courier",label="Courier",entry="courier",section="Courier List",fallback="C"},
-{id="units",label="Units",entry="units",section="Unit List",fallback="U"}
-}
-local function definition(id)
-for i,c in ipairs(NX.categoryDefs)do if c.id==id then return c,i end end
-end
-if not definition(NX.sidebar.selected)then NX.sidebar.selected="heroes"end
-local anyCategory=false
-for _,c in ipairs(NX.categoryDefs)do NX.sidebar.enabled[c.id]=read("sidebar_filter/"..c.id,"1")~="0";if NX.sidebar.enabled[c.id]then anyCategory=true end end
-if not anyCategory then NX.sidebar.enabled.heroes=true;write("sidebar_filter/heroes","1")end
-function NX.loadSidebarImages()
-for _,c in ipairs(NX.categoryDefs)do
-local handle,path=NX.gameImage(c.id)
-NX.sidebar.imageHandles[c.id]=handle;NX.sidebar.imageSources[c.id]=path
-end
-end
-local function supportsVisible(handle)
-if not handle then return false end
-local ok,result=pcall(function()if type(handle.Visible)~="function"then return false end;handle:Visible(true);return true end)
-return ok and result==true
-end
-function NX.detectSidebarFiltering()
-local sections,entries=true,true
-for _,c in ipairs(NX.categoryDefs)do
-if not supportsVisible(NX.sections[c.id])then sections=false end
-if not supportsVisible(NX.entries[c.entry])then entries=false end
-if c.id=="equipment"and not supportsVisible(NX.entries.cursor)then entries=false end
-end
-NX.sidebar.mode=sections and"sections"or entries and"entries"or"navigation"
-if NX.sidebar.mode=="navigation"then
-safe(Log and Log.Write,"[DOTA2 Assistant Suite] SIDEBAR_MODE=navigation; native section/list-entry Visible is unavailable. Category icons OPEN entries; they do not hide the list.")
-else safe(Log and Log.Write,"[DOTA2 Assistant Suite] SIDEBAR_MODE="..NX.sidebar.mode.."; native sidebar visibility setters accepted the capability probe (visual result still needs host verification).")end
-end
-function NX.restoreSidebar()
-for _,c in ipairs(NX.categoryDefs)do
-pcall(function()NX.sections[c.id]:Visible(true)end)
-pcall(function()NX.entries[c.entry]:Visible(true)end)
-if c.id=="equipment"then pcall(function()NX.entries.cursor:Visible(true)end)end
-end
-end
-function NX.applySidebarFilters()
-if NX.sidebar.mode=="navigation"then return false end
-local ok=true
-for _,c in ipairs(NX.categoryDefs)do
-local handle=NX.sidebar.mode=="sections"and NX.sections[c.id]or NX.entries[c.entry]
-local success=pcall(function()handle:Visible(NX.sidebar.enabled[c.id])end)
-if not success then ok=false end
-if NX.sidebar.mode=="entries"and c.id=="equipment"then
-if not pcall(function()NX.entries.cursor:Visible(NX.sidebar.enabled.equipment)end)then ok=false end
-end
-end
-if not ok then NX.restoreSidebar();NX.sidebar.mode="navigation";safe(Log and Log.Write,"[DOTA2 Assistant Suite] SIDEBAR_FILTER failed; requested all native entries visible and switched to navigation mode.")end
-return ok
-end
-function NX.openSidebarCategory(id,source)
-local c=definition(id);if not c then return false end
-if NX.sidebar.opening then return true end
-NX.sidebar.opening=true
-if NX.sidebar.mode~="navigation"and not NX.sidebar.enabled[id]then NX.sidebar.enabled[id]=true;write("sidebar_filter/"..id,"1");NX.applySidebarFilters()end
-local target=NX.sidebarDefaultTabs[id]
-local ok,err=pcall(function()assert(target,"missing native category tab");target:Open()end)
-if not ok then NX.sidebar.opening=false;NX.sidebar.armed=false;safe(Log and Log.Write,"[DOTA2 Assistant Suite] SIDEBAR_OPEN error="..tostring(err));return false end
-NX.sidebar.selected=id;NX.sidebar.armed=true;NX.sidebar.railPending=false;write("sidebar_selected",id)
-NX.sidebar.opening=false
-return true
-end
-function NX.clickSidebarCategory(id)
-local c=definition(id);if not c then return false end
-if NX.sidebar.mode=="navigation"then return NX.openSidebarCategory(id,"footer-navigation")end
-local enabledCount=0;for _,other in ipairs(NX.categoryDefs)do if NX.sidebar.enabled[other.id]then enabledCount=enabledCount+1 end end
-if NX.sidebar.enabled[id]and enabledCount<=1 then return NX.openSidebarCategory(id,"keep-last-category")end
-NX.sidebar.enabled[id]=not NX.sidebar.enabled[id];write("sidebar_filter/"..id,NX.sidebar.enabled[id]and"1"or"0")
-if not NX.applySidebarFilters()then return NX.openSidebarCategory(id,"filter-fallback")end
-if NX.sidebar.enabled[id]then return NX.openSidebarCategory(id,"footer-filter")end
-if NX.sidebar.selected==id then
-for _,other in ipairs(NX.categoryDefs)do if NX.sidebar.enabled[other.id]then return NX.openSidebarCategory(other.id,"remaining-filter")end end
-end
-return true
-end
-function NX.sidebarGeometry()
-local p=safe(HOST_MENU.Pos);local z=safe(HOST_MENU.Size)
-if not p or not z then return nil end
-local ok,x,y,w,h=pcall(function()return p.x,p.y,z.x,z.y end)
-if not ok or type(x)~="number"or type(y)~="number"or type(w)~="number"or type(h)~="number"then return nil end
-local scale=safe(HOST_MENU.Scale);scale=type(scale)=="number"and scale/100 or 1;scale=math.max(.5,math.min(3,scale))
-if w<240*scale or h<120*scale then return nil end
-return{x=x+62*scale,y=y+h-44*scale,w=146*scale,h=32*scale,s=scale,mx=x,my=y,mw=w,mh=h}
-end
-local function cursorXY()
-local a,b=safe(HOST_INPUT and HOST_INPUT.GetCursorPos)
-if type(a)=="number"then return a,b or-99999 end
-if a then local ok,x,y=pcall(function()return a.x,a.y end);if ok then return x,y end end
-return-99999,-99999
-end
-local function inside(x,y,r)return x>=r.x and y>=r.y and x<r.x+r.w and y<r.y+r.h end
-function NX.disarmSidebar()NX.sidebar.armed=false;NX.sidebar.drawn=false end
-local function footerFont()
-if NX.sidebar.font then return NX.sidebar.font end
-local flag=Enum.FontCreate and Enum.FontCreate.FONTFLAG_ANTIALIAS or 0
-local font=safe(Render.LoadFont,"Inter",flag,500)
-if type(font)=="number"and font<=0 then font=nil end
-NX.sidebar.font=font;return font
-end
-local function text(font,size,str,x,y,color)if font then Render.Text(font,size,str,Vec2(x,y),color)end end
-local function drawFooter(g)
-local f=NX.sidebar;local font=footerFont();local mx,my=cursorXY();local hover
-Render.FilledRect(Vec2(g.x,g.y),Vec2(g.x+g.w,g.y+g.h),Color(18,20,24,255),4*g.s)
-for i,c in ipairs(NX.categoryDefs)do
-local x=g.x+(i-1)*g.w/# NX.categoryDefs;local r={x=x,y=g.y,w=g.w/# NX.categoryDefs,h=g.h}
-local on=f.mode=="navigation"and f.selected==c.id or f.mode~="navigation"and f.enabled[c.id]
-if on then Render.FilledRect(Vec2(x+2*g.s,g.y+2*g.s),Vec2(x+g.w/# NX.categoryDefs-2*g.s,g.y+g.h-2*g.s),Color(72,31,36,255),3*g.s)end
-local h=f.imageHandles[c.id];local tint=on and Color(255,255,255,255)or Color(255,255,255,170)
-if h and type(Render.Image)=="function"then
-Render.Image(h,Vec2(x+(g.w/# NX.categoryDefs-21*g.s)/2,g.y+5*g.s),Vec2(21*g.s,21*g.s),tint)
-elseif font then text(font,15*g.s,c.fallback,x+12*g.s,g.y+7*g.s,tint)
-else Render.FilledRect(Vec2(x+13*g.s,g.y+12*g.s),Vec2(x+23*g.s,g.y+22*g.s),tint)end
-if on then Render.FilledRect(Vec2(x+10*g.s,g.y+g.h-2*g.s),Vec2(x+g.w/# NX.categoryDefs-10*g.s,g.y+g.h),Color(239,77,86,255))end
-if inside(mx,my,r)then hover=c end
-end
-if hover and font then
-local suffix=f.mode=="navigation"and" - open"or f.enabled[hover.id]and" - shown"or" - hidden"
-local label=hover.label..suffix;local width=math.max(100*g.s,# label*6.3*g.s)
-Render.FilledRect(Vec2(g.x,g.y-26*g.s),Vec2(g.x+width,g.y-3*g.s),Color(22,24,30,255),3*g.s)
-text(font,12*g.s,label,g.x+7*g.s,g.y-22*g.s,Color(245,245,248,255))
-end
-f.paintCalls=f.paintCalls+1;f.drawn=true
-end
-function NX.sidebarFrame()
-local f=NX.sidebar;f.frameCalls=f.frameCalls+1;f.drawn=false
-local opened=safe(HOST_MENU.Opened)==true
-if not opened then f.wasOpen=false;return end
-if not f.wasOpen then
-if not f.firstOpen or(f.armed and not f.railPending)then NX.openSidebarCategory(f.selected,"menu-open")end
-f.firstOpen=true
-end
-f.wasOpen=true
-if NX.rootSelectionGetter then
-local selected=safe(NX.rootSelectionGetter,NX.rootNative)
-if type(selected)=="boolean"then
-if selected then f.armed=true;f.railPending=false else NX.disarmSidebar();return end
-end
-end
-if f.railPending then return end
-if not f.armed then return end
-local g=NX.sidebarGeometry();if not g then return end
-safe(Render.ResetGlobalAlpha)
-if type(Render.ResetGlobalAlpha)~="function"then safe(Render.SetGlobalAlpha,1)end
-local clip=false;local screen=safe(Render.ScreenSize)
-if screen and type(Render.PushClip)=="function"then clip=pcall(Render.PushClip,Vec2(0,0),screen,false)end
-local ok,err=pcall(function()drawFooter(g)end)
-if clip then safe(Render.PopClip)end
-safe(Render.ResetGlobalAlpha)
-if not ok then NX.disarmSidebar();NX.error(nil,"stock-footer",err)end
-end
-function NX.sidebarKey(data)
-if not data then return true end
-local E=Enum.EKeyEvent or{};if data.key~=BC.KEY_MOUSE1 then return true end
-local down=data.event==E.EKeyEvent_KEY_DOWN;local up=data.event==E.EKeyEvent_KEY_UP;local f=NX.sidebar
-if up and f.eatMouse then f.eatMouse=false;return false end
-if not down or safe(HOST_MENU.Opened)~=true or not f.armed then return true end
-local g=NX.sidebarGeometry();if not g then return true end
-local x,y=cursorXY()
-if x>=g.mx and x<g.mx+48*g.s and y>=g.my and y<g.my+g.mh then
-f.railPending=true;f.drawn=false;return true
-end
-if f.railPending or not f.drawn or not inside(x,y,g)then return true end
-local index=math.min(# NX.categoryDefs,math.floor((x-g.x)/(g.w/# NX.categoryDefs))+1)
-NX.clickSidebarCategory(NX.categoryDefs[index].id);f.eatMouse=true;return false
-end
-function NX.initializeSidebar()
-NX.sidebarDefaultTabs={heroes=NX.tabs["icewall/Main Settings"],equipment=NX.tabs["armlet/Main Settings"],courier=NX.tabs["courier/Main Settings"],units=NX.tabs["units/Main Settings"]}
-NX.loadSidebarImages();NX.detectSidebarFiltering();NX.applySidebarFilters()
-local root=safe(NX.entries.icewall.Parent,NX.entries.icewall);root=root and safe(root.Parent,root)
-NX.rootNative=root
-if root then
-local good,method=pcall(function()return root.IsSelected end)
-if good and type(method)=="function"and type(safe(method,root))=="boolean"then NX.rootSelectionGetter=method;NX.rootSelectionGetterName="IsSelected"end
-end
-local ok,err=pcall(function()
-local entry=HOST_MENU.Create("Scripts","Scripts","Assistant Suite")
-local handle,path=NX.gameImage("equipment");entry:Image(path)
-local launcher=entry:Create("Navigation"):Create("Open Module",Enum.GroupSide.Left);NX.launcher=launcher
-for _,c in ipairs(NX.categoryDefs)do local id=c.id;launcher:Button(c.label,function()NX.openSidebarCategory(id,"launcher")end)end
-end)
-if not ok then safe(Log and Log.Write,"[DOTA2 Assistant Suite] LAUNCHER_ERROR "..tostring(err))end
-end
-function NX.initializeInvokerLogs()
-local tab=NX.entries.icewall:Create("Logs");NX.tabs["icewall/Logs"]=tab
-local group=tab:Create("Ice Wall Assist",Enum.GroupSide.Left)
-local L={pages={},page=1};NX.invokerLogs=L
-local function show(delta)
-if# L.pages==0 then L.status:Set("Click Export Ice Wall Log first");return end
-L.page=math.max(1,math.min(# L.pages,L.page+(delta or 0)))
-local text=string.format("INVOKER_LOG PAGE %d/%d | ",L.page,# L.pages)..L.pages[L.page]
-L.text:Set(text)
-L.status:Set(string.format("Page %d/%d | Ctrl+A, Ctrl+C%s",L.page,# L.pages,L.text:Get()==text and""or" | TRUNCATED: use INVOKER_LOG_BEGIN..END in framework log"))
-end
-local function split(full,size)
-local pages={};local i=1
-while i<=# full do
-local last=math.min(# full,i+size-1)
-while last<# full and last>=i and full:byte(last+1)>=128 and full:byte(last+1)<192 do last=last-1 end
-if last<i then last=math.min(# full,i+size-1)end
-pages[# pages+1]=full:sub(i,last);i=last+1
-end
-return pages
-end
-function L.export()
-local rows={"INVOKER_LOG_BEGIN suite="..NX.version}
-for _,page in ipairs(NX.modules)do
-if page.id=="icewall"then
-rows[# rows+1]="--- "..page.title.." ---"
-local ok,text=pcall(page.module.__nexusLogSnapshot)
-rows[# rows+1]=ok and tostring(text)or("SNAPSHOT_ERROR: "..tostring(text))
-end
-end
-rows[# rows+1]="INVOKER_LOG_END"
-L.snapshot=table.concat(rows,"\n")
-local logParts=split(L.snapshot,1500)
-for i,part in ipairs(logParts)do safe(Log and Log.Write,string.format("[Invoker Logs] PART %d/%d | ",i,# logParts)..part)end
-local size=2000
-repeat
-L.pages=split(L.snapshot,size);local allFit=true
-for i,part in ipairs(L.pages)do
-local text=string.format("INVOKER_LOG PAGE %d/%d | ",i,# L.pages)..part
-L.text:Set(text);if L.text:Get()~=text then allFit=false;break end
-end
-if allFit or size<=32 then break end
-size=math.max(32,math.floor(size/2))
-until false
-L.page=1;show(0)
-end
-group:Button("Export Ice Wall Log",function()local ok,err=pcall(L.export);if not ok then L.status:Set("Export failed: "..tostring(err));NX.error(nil,"invoker-log-export",err)end end)
-L.status=group:Input("Log Page / Copy Instructions","Click Export Ice Wall Log")
-L.text=group:Input("Exported Invoker Log (Ctrl+A, Ctrl+C)","")
-group:Button("Previous Log Page",function()show(-1)end)
-group:Button("Next Log Page",function()show(1)end)
-L.show=show
-end
 local script={}
 local function dispatch(name,...)
-if not NX.initializedAll and name~="OnGameEnd"then return true end
-local veto=false
-for _,page in ipairs(NX.modules)do
-local fn=page.module[name]
-if type(fn)=="function"and name:sub(1,7)~="__nexus"then
-local ok,value=invoke(page,name,fn,...)
-if ok and value==false then veto=true;if name=="OnPrepareUnitOrders"or name=="OnKeyEvent"then break end end
+if# NX.modules~=1 then return true end
+local page=NX.modules[1];local fn=page.module[name]
+if type(fn)~="function"then return true end
+local ok,value=invoke(page,name,fn,...);return not(ok and value==false)
 end
-end
-return not veto
-end
-local eventNames={}
-for _,page in ipairs(NX.modules)do for name,fn in pairs(page.module)do if type(fn)=="function"and name:match("^On")then eventNames[name]=true end end end
-for name in pairs(eventNames)do local event=name;script[event]=function(...)return dispatch(event,...)end end
-function script.OnFrame()
-NX.pollNative()
-local ok,err=pcall(NX.sidebarFrame);if not ok then NX.disarmSidebar();NX.error(nil,"stock-sidebar-frame",err)end
-return dispatch("OnFrame")
-end
-function script.OnUpdate()NX.pollNative();return dispatch("OnUpdate")end
-function script.OnDraw(...)return dispatch("OnDraw",...)end
-function script.OnKeyEvent(data)
-local ok,value=pcall(NX.sidebarKey,data)
-if not ok then NX.error(nil,"category-input",value)elseif value==false then return false end
-return dispatch("OnKeyEvent",data)
-end
-function script.OnGameEnd(...)return dispatch("OnGameEnd",...)end
+for _,page in ipairs(NX.modules)do for name,fn in pairs(page.module)do
+if type(fn)=="function"and name:match("^On")then local event=name;script[event]=function(...)return dispatch(event,...)end end
+end end
+function script.OnFrame(...)NX.pollNative();return dispatch("OnFrame",...)end
+function script.OnUpdate(...)NX.pollNative();return dispatch("OnUpdate",...)end
 NX.refreshLanguage()
-NX.initializeInvokerLogs()
-NX.initializeSidebar()
-NX.initializedAll=(# NX.modules==5)
-safe(Log and Log.Write,"[DOTA2 Assistant Suite] 2.1.6 initialized: "..# NX.modules.."/5 modules, "..# NX.controls.." module settings/actions; generic Unit Controller; Ice Wall logs; Cursor Cast supports Caduceus; no suite master. Sidebar mode="..NX.sidebar.mode..".")
 script.__nexus=NX
 return script
